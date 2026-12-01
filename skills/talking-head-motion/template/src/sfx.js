@@ -13,7 +13,19 @@ const defaults = (s) => {
     if (c.highlight !== undefined) B.highlight = 14 + c.lines.length * 6 + 8;
   }
   if (c.type === 'stat') B.statEnd = 46;
-  if (c.pill && c.type !== 'pill') B.pill = 14 + (c.lines ? c.lines.length : 0) * 6 + 8 + 12;
+  if (c.type === 'compare' && c.left && c.right) {
+    const ln = (c.left.items || []).length, rn = (c.right.items || []).length;
+    B.left = 10;
+    B.leftItems = Array.from({length: ln}, (_, k) => 18 + k * 8);
+    B.vs = 18 + ln * 8 + 4;
+    B.right = B.vs + 8;
+    B.rightItems = Array.from({length: rn}, (_, k) => B.right + 8 + k * 8);
+    B.items = [B.left, ...B.leftItems, B.right, ...B.rightItems];
+  }
+  if (c.type === 'chart' && Array.isArray(c.data)) {
+    B.items = c.data.map((_, k) => 16 + k * 10);
+  }
+  if (c.pill && c.type !== 'pill') B.pill = 14 + (c.lines ? c.lines.length : c.data ? c.data.length : 2) * 6 + 8 + 12;
   return B;
 };
 export const beatsOf = (s) => s.beats || defaults(s);
@@ -41,6 +53,8 @@ export const buildSfx = (fps, shots, pack, modules = {cards: true, overlays: tru
       const B = beatsOf(s);
       add(a + (B.pics ?? 4), 'cardAppear');
       if (B.picsThen !== undefined) add(a + B.picsThen, 'cardAppear');
+    } else if (modules.overlays && s.overlay && s.overlay.type === 'behind') {
+      add(a + (beatsOf(s).behind ?? 4), 'payoff');
     } else if (modules.overlays && s.overlay && s.overlay.type !== 'tag') add(a + 4, 'overlay');
     if (!s.card || !modules.cards) return;
     const B = beatsOf(s);

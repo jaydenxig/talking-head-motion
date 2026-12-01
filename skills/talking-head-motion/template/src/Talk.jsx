@@ -15,5 +15,5 @@ export const PROJECT = resolveProject({config: CONFIG, shots: SHOTS, sentences: 
 // noSfx：出「无音效版」时用（tools/render.mjs）
 export const Talk = ({label, noSfx}) => (
   <Film shots={PROJECT.shots} subs={PROJECT.subs} look={resolveStyle(CONFIG.style)} modules={noSfx ? {...CONFIG.modules, sfx: false} : CONFIG.modules} talk={CONFIG.talk} matte={CONFIG.matte} source={CONFIG.source}
-    avatar={CONFIG.avatar} subtitle={CONFIG.subtitle} music={CONFIG.music} handoff={CONFIG.handoff} portraitLayout={CONFIG.portraitLayout} measured={MEASURED} label={label} handoffStyle={CONFIG.handoffStyle} drift={CONFIG.drift} />
+    avatar={CONFIG.avatar} subtitle={CONFIG.subtitle} music={CONFIG.music} handoff={CONFIG.handoff} portraitLayout={CONFIG.portraitLayout} measured={MEASURED} label={label} handoffStyle={CONFIG.handoffStyle} drift={CONFIG.drift} bgMedia={CONFIG.bgMedia} bgDim={CONFIG.bgDim} />
 );

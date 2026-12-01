@@ -60,6 +60,7 @@ export const runLint = async () => {
   if (CONFIG.avatar) pick(CONFIG.avatar.corner, ['top-left', 'top-right'], 'config.js', 'avatar.corner');
   if (!existsSync(pub(CONFIG.talk))) err('口播', `找不到 public/${CONFIG.talk}。把口播放进 public/，文件名和 config.js 的 talk 一致`);
   if (CONFIG.matte && !existsSync(pub(CONFIG.matte))) err('config.js', `matte 写的是 '${CONFIG.matte}'，但 public/ 下没有这个文件。还没抠像就写 matte: null`);
+  if (CONFIG.bgMedia && !existsSync(pub(CONFIG.bgMedia))) err('config.js', `bgMedia 写的是 '${CONFIG.bgMedia}'，但 public/ 下没有这个文件。把背景图/视频放进 public/，或者写 bgMedia: null`);
   if (M.music && !existsSync(pub(CONFIG.music.file))) err('config.js', `打开了配乐（modules.music），但 public/ 下没有 ${CONFIG.music.file}。先把曲子放进去，或者把 modules.music 关掉`);
   if (M.sfx && look && look.sfx && look.sfx.cardAppear && !existsSync(pub(`sfx/${look.sfx.cardAppear}`))) err('音效', '打开了音效（modules.sfx），但 public/sfx/ 下还没有音效文件。跑 npm run sfx 下载');
 
@@ -184,6 +185,32 @@ export const runLint = async () => {
         if (v.at !== undefined) checkAnchor(v.at, where, name);
       }
       else if (f.type === 'words') { if (!Array.isArray(v) || v.some((x) => typeof x !== 'string' || !x.trim())) err(where, `${name} 要写成 ['email', '张三'] 这样的一组词`); }
+      else if (f.type === 'side') {
+        if (!v || typeof v !== 'object' || Array.isArray(v)) { err(where, `${name} 要写成 {label: '名称', items: ['要点1', '要点2'], tone: 'bad' | 'good' | 'neutral'}`); continue; }
+        Object.keys(v).forEach((kk) => { if (!['label', 'items', 'tone', 'at'].includes(kk)) err(where, `${name} 只能写 label / items / tone / at，多了「${kk}」`); });
+        checkText(v.label, {max: 12}, where, `${name} 的 label`);
+        if (v.tone !== undefined && !['bad', 'good', 'neutral'].includes(v.tone)) err(where, `${name} 的 tone 写的是 '${v.tone}'，只能是 bad / good / neutral`);
+        if (v.at !== undefined) checkAnchor(v.at, where, `${name}`);
+        if (!Array.isArray(v.items) || v.items.length < 1 || v.items.length > 4) err(where, `${name} 的 items 要写 1–4 条要点`);
+        else v.items.forEach((x, idx) => {
+          const t = x && typeof x === 'object' ? x.text : x;
+          checkText(t, {max: 14}, where, `${name} 第 ${idx + 1} 条`);
+          if (x && typeof x === 'object' && x.at !== undefined) checkAnchor(x.at, where, `${name} 第 ${idx + 1} 条`);
+        });
+      }
+      else if (f.type === 'series') {
+        if (!Array.isArray(v)) { err(where, `${name} 要写成 [{label: '标签', value: 97, highlight: true}] 这样的一组数据`); continue; }
+        if ((f.min && v.length < f.min) || (f.max && v.length > f.max)) err(where, `${name} 有 ${v.length} 组，要写 ${f.min}–${f.max} 组数据`);
+        v.forEach((x, idx) => {
+          const nm = `${name} 第 ${idx + 1} 组`;
+          if (!x || typeof x !== 'object') return err(where, `${nm} 要写成 {label: '名称', value: 数字}`);
+          Object.keys(x).forEach((kk) => { if (!['label', 'value', 'highlight', 'at'].includes(kk)) err(where, `${nm} 只能写 label / value / highlight / at，多了「${kk}」`); });
+          checkText(x.label, {max: 10}, where, `${nm} 的 label`);
+          if (typeof x.value !== 'number' || !Number.isFinite(x.value)) err(where, `${nm} 的 value 要写数字（不带引号）`);
+          if (x.highlight !== undefined && typeof x.highlight !== 'boolean') err(where, `${nm} 的 highlight 要写 true 或 false`);
+          if (x.at !== undefined) checkAnchor(x.at, where, nm);
+        });
+      }
       else if (f.type === 'focus') {
         const list = Array.isArray(v) ? v : [v];
         if (list.length > 4) warn(where, `${label}一镜里框了 ${list.length} 处，观众看不过来。最多三四处，或者拆成几镜`);
@@ -221,7 +248,7 @@ export const runLint = async () => {
     }
     if (s.overlay !== undefined) {
       if (!s.overlay || typeof s.overlay !== 'object') err(where, 'overlay 要写成 {type: \'…\', …}');
-      else if (!OVERLAY_TYPES[s.overlay.type]) err(where, `overlay 的 type 写的是 ${JSON.stringify(s.overlay.type)}，只能是 chapter（章节卡）/ note（便签）/ tag（小标签）/ pics（截图浮在人像上）`);
+      else if (!OVERLAY_TYPES[s.overlay.type]) err(where, `overlay 的 type 写的是 ${JSON.stringify(s.overlay.type)}，只能是 chapter（章节卡）/ note（便签）/ behind（背后大字）/ steps（一句一条提示）/ pics（截图浮在人像上）/ tag（小标签）`);
       else checkFields(s.overlay, OVERLAY_TYPES[s.overlay.type], where, OVERLAY_TYPES[s.overlay.type].name);
       if (s.state !== 'full') warn(where, 'overlay 是叠在全屏人像上的，这一镜是图卡，两样东西会挤在一起。去掉 overlay，或者把这一镜改成 full');
     }
@@ -302,7 +329,7 @@ export const runLint = async () => {
       const pl = picsPlace(geo, o.items);
       if (pl.h < 240) warn(where, `浮在人像上的截图只能放到 ${Math.round(pl.h)} 像素高（放在${pl.where}），看不太清。少放一张、用 crop 只取要看的那一块，或者改成图卡（pip）`);
     }
-    if (o && o.type !== 'pics' && geo && M.overlays !== false && s.state === 'full' && overlayPlace(geo, o, CONFIG.avatar.corner).overlap) err(where, `${{chapter: '章节卡', note: '便签', tag: '小标签'}[o.type]}「${o.title || o.text}」会压到脸：这条口播里脸的上方、下方都放不下这么大的卡片。把字改短，或者这一镜不放`);
+    if (o && !['pics', 'steps', 'behind'].includes(o.type) && geo && M.overlays !== false && s.state === 'full' && overlayPlace(geo, o, CONFIG.avatar.corner).overlap) err(where, `${{chapter: '章节卡', note: '便签', tag: '小标签'}[o.type]}「${o.title || o.text}」会压到脸：这条口播里脸的上方、下方都放不下这么大的卡片。把字改短，或者这一镜不放`);
     // 用几行字拼出来的窗口不是截图
     if (c && c.type === 'window' && !c.img && c.lines && !c.mock) warn(where, `这个窗口里的内容是用几行字拼出来的，不是真截图。它如果是在模仿真实的界面、聊天或数据，加上 mock: true（角上会标「示意」），免得观众当成真的`);
     // 一张卡出全以后挂太久
@@ -353,7 +380,7 @@ const cards = async () => {
   const {STATES, CARD_TYPES, OVERLAY_TYPES} = await load('src/schema.js');
   const L = [];
   const fieldLine = (k, f) => {
-    const lim = f.type === 'text' || f.type === 'timed' ? (f.max ? `最多 ${f.max} 字` : '') : f.type === 'items' || f.type === 'texts' ? `${f.min}–${f.max} 条，每条最多 ${f.each} 字` : f.type === 'number' ? '数字' : f.type === 'bool' ? 'true / false' : f.type === 'image' ? '图片文件名' : f.type === 'video' ? '视频文件名' : f.type === 'rect' ? '[x, y, 宽, 高]' : f.type === 'anchor' ? '你说的一个词' : f.type === 'focus' ? "{text: '图上的字'} 或 {rect: […]}，可加 at / label" : f.type === 'words' ? "['email', 'phone', '要糊的词']" : f.type === 'messages' ? `${f.min}–${f.max} 条，每条最多 ${f.each} 字` : '';
+    const lim = f.type === 'text' || f.type === 'timed' ? (f.max ? `最多 ${f.max} 字` : '') : f.type === 'items' || f.type === 'texts' ? `${f.min}–${f.max} 条，每条最多 ${f.each} 字` : f.type === 'number' ? '数字' : f.type === 'bool' ? 'true / false' : f.type === 'image' ? '图片文件名' : f.type === 'video' ? '视频文件名' : f.type === 'rect' ? '[x, y, 宽, 高]' : f.type === 'anchor' ? '你说的一个词' : f.type === 'focus' ? "{text: '图上的字'} 或 {rect: […]}，可加 at / label" : f.type === 'words' ? "['email', 'phone', '要糊的词']" : f.type === 'messages' ? `${f.min}–${f.max} 条，每条最多 ${f.each} 字` : f.type === 'side' ? "{label, items: [1–4条], tone: 'bad'|'good'|'neutral'}" : f.type === 'series' ? `${f.min}–${f.max} 组 {label, value, highlight}` : '';
     return `      ${(k + (f.required ? ' *' : '')).padEnd(13)}${f.desc}${lim ? `（${lim}）` : ''}`;
   };
   L.push('分镜表（src/shots.js）每一镜的写法：{say: 对应哪几句, state: 画面状态, card 或 overlay}', '带 * 的必须填。', '');

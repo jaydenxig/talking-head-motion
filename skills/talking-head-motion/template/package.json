@@ -19,6 +19,7 @@
   },
   "scripts": {
     "next": "node tools/next.mjs",
+    "quick": "node tools/next.mjs --quick",
     "raw": "node tools/raw.mjs",
     "cut": "node tools/cut.mjs",
     "measure": "node tools/measure.mjs",

@@ -6,25 +6,38 @@
 export const layoutOf = (width, height, portraitLayout) => {
   if (width >= height) return {kind: 'landscape', portrait: false, zone: {top: 0, height, scale: 1}, overlayTop: {chapter: 300, note: 340, tag: 50}};
   const base = {portrait: true, overlayTop: {chapter: 1020, note: 1060, tag: 200}};
-  if (portraitLayout === 'float') return {...base, kind: 'float', zone: {top: 820, height: 540, scale: 0.8}};
+  if (portraitLayout === 'float') return {...base, kind: 'float', zone: {top: 940, height: 430, scale: 0.76}};
   if (portraitLayout === 'pip') return {...base, kind: 'pip', zone: {top: 330, height: 1100, scale: 1}};
-  return {...base, kind: 'split', band: 1000, zone: {top: 150, height: 850, scale: 1}};
+  return {...base, kind: 'split', band: 1000, zone: {top: 150, height: 790, scale: 0.94}};
 };
 
 // 图卡段落里字幕顶边在第几像素（没开字幕返回 null）。截图和录屏会撑满区域，要给字幕让出地方
 export const subtitleTop = (lay, height, subtitle, on) => {
   if (!on || !subtitle) return null;
   const sub = lay.portrait ? subtitle.portrait : subtitle;
-  const bottom = lay.kind === 'split' ? height - lay.band - 50 : sub.bottom;
+  // split（上图下人）：字幕稳稳坐在分界线上方的留白里，不压蓝线也不压下半屏人脸
+  const bottom = lay.kind === 'split' ? height - lay.band + 26 : sub.bottom;
   // 按两行字幕留地方：一句长一点就会折成两行，往上长
   return Math.round(height - bottom - sub.size * 2.9);
+};
+
+// 竖屏 float（人全屏 + 浮卡）动态避脸：有实测人脸时自动压到下巴下方，绝不挡嘴
+export const floatZone = (L) => {
+  const base = {left: 0, width: L.canvas.width, stack: L.portrait, ...L.zone};
+  if (L.kind !== 'float') return base;
+  const fb = faceBoxOf(L);
+  const floor = (L.subTop !== null && L.subTop !== undefined ? L.subTop - 16 : L.canvas.height - 520);
+  const top = fb ? Math.max(920, Math.min(Math.round(fb.y1 + 26), floor - 280)) : base.top;
+  const height = Math.max(280, Math.min(base.height, floor - top));
+  const scale = Math.min(0.68, Math.max(0.56, Math.round((height / 640) * 100) / 100));
+  return {...base, top, height, scale};
 };
 
 // 这一镜的图卡区域。L 需要：canvas、zone、portrait、layout（resolveLayout 的结果）、subTop
 //   原位抠像：摆在人的旁边（横屏）或脸的下面（竖屏），不压住人
 //   media = true（截图、录屏这类会撑满的）：下边收到字幕上方
 export const zoneFor = (L, s, media) => {
-  let z = {left: 0, width: L.canvas.width, stack: L.portrait, ...L.zone};
+  let z = L.kind === 'float' ? floatZone(L) : {left: 0, width: L.canvas.width, stack: L.portrait, ...L.zone};
   const c = L.layout && L.layout.cutout;
   if (s && s.state === 'cutout' && c && !c.center) z = {...z, ...c, stack: true};
   if (media && L.subTop !== null && L.subTop !== undefined && z.top + z.height > L.subTop - 14) {

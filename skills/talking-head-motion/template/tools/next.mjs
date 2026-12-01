@@ -3,6 +3,7 @@
 //
 // 用法：
 //   node tools/next.mjs                # npm run next
+//   node tools/next.mjs --quick        # npm run quick：极速模式（跳过模块/风格/素材三道繁琐确认，用默认推荐配置直接往下跑）
 //   node tools/next.mjs --ok <步骤>    # 需要用户点头的步骤，用户确认后记一笔：takes / modules / text / style / assets / storyboard
 //   node tools/next.mjs --undo <步骤>  # 撤销某一步的确认
 //   node tools/next.mjs --reset        # 新的一期：清掉所有确认记录
@@ -20,6 +21,12 @@ const save = () => writeFileSync(stateFile, JSON.stringify(state, null, 2));
 const argOf = (k) => { const i = process.argv.indexOf(`--${k}`); return i > 0 ? process.argv[i + 1] : null; };
 
 if (process.argv.includes('--reset')) { rmSync(stateFile, {force: true}); console.log('已清掉确认记录。'); process.exit(0); }
+if (process.argv.includes('--quick')) {
+  const now = new Date().toISOString();
+  ['modules', 'style', 'assets'].forEach((k) => { state.ok[k] = state.ok[k] || now; });
+  save();
+  console.log('已开启极速模式：沿用 config.js 当前模块与风格，跳过繁琐选择题，直接推进到时间轴/写分镜。\n');
+}
 for (const [flag, val] of [['ok', true], ['undo', false]]) {
   const step = argOf(flag);
   if (!step) continue;

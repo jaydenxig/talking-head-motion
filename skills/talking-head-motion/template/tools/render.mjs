@@ -23,12 +23,17 @@ const full = path.join(root, 'out/talk.mp4');
 remotion([full]);
 console.log(`\n成片：${full}`);
 if (config.modules && config.modules.sfx) {
-  // 无音效版：只把声音重出一遍（不带音效），画面直接用上面那条的
-  const wav = path.join(root, 'out/.nosfx.wav');
-  remotion([wav, '--codec=wav', `--props=${JSON.stringify({noSfx: true})}`, '--log=error']);
+  // 无音效版：画面直接复刻上面那条。如果没开配乐，直接拿口播原音轨封装（秒出，不必重跑一遍 Remotion）
   const out = path.join(root, 'out/talk_无音效.mp4');
-  execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', full, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', out]);
-  rmSync(wav, {force: true});
+  if (!config.modules.music) {
+    const talkSrc = path.join(root, 'public', config.talk);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', full, '-i', talkSrc, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', out]);
+  } else {
+    const wav = path.join(root, 'out/.nosfx.wav');
+    remotion([wav, '--codec=wav', `--props=${JSON.stringify({noSfx: true})}`, '--log=error']);
+    execFileSync('ffmpeg', ['-v', 'error', '-y', '-i', full, '-i', wav, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-shortest', out]);
+    rmSync(wav, {force: true});
+  }
   console.log(`无音效版：${out}`);
 }
 console.log('再跑 npm run srt 导出字幕文件。');

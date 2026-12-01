@@ -37,8 +37,11 @@ export const CONFIG = {
   },
 
   // 风格：写一个风格编号（见 styles.js），或者混搭：
-  // style: {base: 'life-1', palette: 'tech-1', font: 'kuaile', avatar: 'oval'}
+  // style: {base: 'life-1', palette: 'tech-1', bg: 'ambient' | 'perspective' | 'aurora' | 'studio', font: 'kuaile', avatar: 'oval'}
   style: 'tech-1',
+  // 自定义背景图或循环背景视频（放在 public/ 下，如 'bg.jpg' 或 'bg.mp4'）；null = 使用风格自带的高级动态背景
+  bgMedia: null,
+  bgDim: 0.48,       // 自定义背景压暗强度（0–0.85），保证不抢前景文字的戏
 
   // 小头像：corner 可选 'top-left' | 'top-right'。形状由风格里的 avatar 决定，也可以在 style 里单独换。
   // crop 控制框里取口播画面的哪一块。'auto' = 按量出来的人脸位置取（头占框的一半、露出肩膀），一般不用改。

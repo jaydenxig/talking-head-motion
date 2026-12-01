@@ -141,11 +141,34 @@ export const CARD_TYPES = {
       mock: {type: 'bool', desc: '这张卡的内容是你编的（不是真截图、真数据）就写 true，角上会标「示意」'},
     },
   },
+  compare: {
+    name: '对比 PK', example: "{say: 'S04-S05', state: 'pip', why: '一眼看懂两种路线的差距', card: {type: 'compare', title: '两种路线对比', left: {label: '旧做法', tone: 'bad', items: ['手动拉关键帧', '一条剪 4 小时']}, right: {label: 'AI 流水线', tone: 'good', items: ['按句自动对齐', '15 分钟出片']}, pill: '效率提升 16 倍'}}", use: '左右/上下对冲对比两套方案、旧做法 vs 新玩法、A 工具 vs B 工具',
+    fields: {
+      title: {type: 'text', max: 16, desc: '顶部总标题'},
+      left: {type: 'side', required: true, desc: "左边（或上边）的一方：{label: '名字', items: ['要点1', '要点2'], tone: 'bad' | 'good' | 'neutral'}"},
+      right: {type: 'side', required: true, desc: "右边（或下边）的一方：{label: '名字', items: ['要点1', '要点2'], tone: 'good' | 'bad' | 'neutral'}"},
+      vs: {type: 'text', max: 6, desc: '中间徽章文字，默认 VS'},
+      pill: {type: 'timed', max: 20, desc: '底部一句结论'},
+      mock: {type: 'bool', desc: '这张卡的内容是你编的（不是真数据）就写 true，角上会标「示意」'},
+    },
+  },
+  chart: {
+    name: '数据图', example: "{say: 'S06', state: 'pip', why: '直观看到悬殊的数据差距', card: {type: 'chart', title: '实测数据对比', kind: 'bar', unit: '%', data: [{label: '零请求', value: 97, highlight: true}, {label: '有请求', value: 3}], pill: '97% 根本没人抓'}}", use: '柱状图（bar）或折线趋势图（line），带弹簧生长和重点高亮，讲占比、涨跌、对比数据时用',
+    fields: {
+      title: {type: 'text', required: true, max: 16, desc: '图表标题'},
+      kind: {type: 'text', max: 6, desc: "图表类型：'bar'（柱状图，默认）或 'line'（折线图）"},
+      data: {type: 'series', required: true, min: 2, max: 6, desc: "2–6 组数据：[{label: '标签', value: 97, highlight: true, at: '说到哪个词'}]"},
+      unit: {type: 'text', max: 6, desc: '数值单位，如 %、万、元、倍'},
+      pill: {type: 'timed', max: 20, desc: '图表下面的一句结论'},
+      mock: {type: 'bool', desc: '这张卡的数据是估算/示意就写 true，角上会标「示意」'},
+    },
+  },
 };
 
 export const OVERLAY_TYPES = {
   chapter: {name: '章节卡', example: "{say: 'S03', state: 'full', overlay: {type: 'chapter', part: 'PART 01', title: '眼里有活'}}", use: '进入新的一部分时', fields: {part: {type: 'text', max: 12, desc: '如 PART 01'}, title: {type: 'text', required: true, max: 10, desc: '这一部分的名字'}}},
   note: {name: '便签', example: "{say: 'S06', state: 'full', overlay: {type: 'note', text: '音效只用真实录音'}}", use: '一句重点', fields: {text: {type: 'text', required: true, max: 14, desc: '便签上的字'}}},
+  behind: {name: '背后大字', example: "{say: 'S01', state: 'full', overlay: {type: 'behind', text: '97% 零请求', sub: 'Ahrefs 实测'}}", use: '超大号冲击字：配了抠像文件（config.matte）时压在人头背后、被人挡住一截；没抠像时自动落在头顶上方当冲击标题，适合前 3 秒钩子和金句爆点', fields: {text: {type: 'text', required: true, max: 8, desc: '超大号主字（越短越炸，建议 2–6 字）'}, sub: {type: 'text', max: 14, desc: '上方小副标（可选）'}, at: {type: 'anchor', desc: '说到哪个词时砸出来（可选）'}}},
   pics: {name: '截图浮在人像上', example: "{say: 'S01-S02', state: 'full', overlay: {type: 'pics', imgs: ['cover1.jpg', 'cover2.jpg']}}",
     use: '人照样整张脸出镜，截图浮在头顶上方的空处（放不下就放胸口），一张或几张并排同时出现。讲话为主、截图只是让观众扫一眼时用它，不用把人缩小。要观众细看的长截图还是用图卡（pip）',
     fields: {imgs: {type: 'piclist', required: true, min: 1, max: 3, desc: "截图文件名，几张并排：['a.jpg', 'b.jpg']；只要图的一块就写 {img: 'a.jpg', crop: [x, y, 宽, 高]}"},

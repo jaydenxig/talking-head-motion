@@ -13,7 +13,7 @@ import '@fontsource/jetbrains-mono/700.css';
 import {MONO} from './styles.js';
 import {buildSfx, beatsOf} from './sfx.js';
 import {resolveLayout} from './resolve.js';
-import {layoutOf, subtitleTop, zoneFor, mediaFit, overlayPlace, picsPlace, faceBoxOf} from './layout.js';
+import {layoutOf, subtitleTop, zoneFor, floatZone, mediaFit, overlayPlace, picsPlace, faceBoxOf} from './layout.js';
 
 const CLAMP = {extrapolateLeft: 'clamp', extrapolateRight: 'clamp'};
 // 强调色上的文字：强调色偏亮就用深色字，偏暗就用白字
@@ -55,25 +55,359 @@ const useItem = (a, at) => {
   return spring({frame: f - a - at, fps, config: L.motion.spring});
 };
 
-// ---------- 背景 ----------
-const Stage = () => {
-  const {p, bg} = useLook();
+// ---------- 电影级多维背景引擎 ----------
+// 支持：自定义背景图/视频（bgMedia）、实拍口播虚化（ambient）、3D透视空间网格（perspective）、极光流体（aurora）、实体纸纹窗影（studio），及全部基础材质增强版
+const STARS = Array.from({length: 26}, (_, i) => ({
+  x: ((i * 73 + 19) % 94) + 3,
+  y: ((i * 41 + 11) % 48) + 4,
+  s: (i % 3) + 2,
+  ph: i * 0.9,
+}));
+// 科技网络拓扑的固定节点与连线（确定性布局，零随机闪烁）
+const NET_NODES = [
+  [8, 16], [19, 32], [11, 56], [22, 78], [6, 86],
+  [34, 14], [46, 24], [38, 84], [52, 88],
+  [68, 16], [82, 22], [92, 12], [78, 44], [91, 54],
+  [74, 76], [88, 82], [62, 86], [28, 48],
+];
+const NET_EDGES = [
+  [0, 1], [1, 2], [2, 3], [3, 4], [0, 5], [1, 5], [5, 6], [2, 17], [1, 17],
+  [3, 7], [7, 8], [8, 16], [6, 9], [9, 10], [10, 11], [10, 12], [12, 13],
+  [12, 14], [13, 15], [14, 15], [14, 16], [9, 12], [17, 7],
+];
+// 3D 等距立体几何浮块布局（分布在四周形成舞台景深，中间留给主体卡片）
+const ISO_BLOCKS = [
+  {x: 6, y: 14, s: 1.05, ph: 0.2, hi: true},
+  {x: 15, y: 68, s: 1.25, ph: 1.4, hi: false},
+  {x: 4, y: 82, s: 0.72, ph: 2.3, hi: false},
+  {x: 24, y: 86, s: 0.85, ph: 3.1, hi: true},
+  {x: 82, y: 16, s: 1.15, ph: 0.8, hi: false},
+  {x: 92, y: 36, s: 0.78, ph: 1.9, hi: true},
+  {x: 86, y: 74, s: 1.32, ph: 2.7, hi: true},
+  {x: 73, y: 86, s: 0.8, ph: 4.0, hi: false},
+  {x: 18, y: 28, s: 0.65, ph: 4.8, hi: false},
+  {x: 76, y: 26, s: 0.62, ph: 5.5, hi: false},
+];
+
+const Stage = ({talk, bgMedia, bgDim = 0.48}) => {
+  const {p, bg, portrait} = useLook();
   const f = useCurrentFrame();
-  const drift = Math.sin(f / 90) * 30;
+  const driftX = Math.sin(f / 55) * 120;
+  const driftY = Math.cos(f / 70) * 80;
+  const rot = Math.sin(f / 95) * 10;
+  const gridMove = (f * 1.4) % 64;
+  const isVid = bgMedia && /\.(mp4|mov|m4v|webm|mkv)$/i.test(bgMedia);
+  const vignette = p.dark
+    ? 'radial-gradient(ellipse at 50% 48%, transparent 38%, rgba(0,0,0,.58) 100%)'
+    : 'radial-gradient(ellipse at 50% 45%, rgba(255,255,255,.22) 0%, transparent 56%, rgba(20,25,38,.16) 100%)';
+
+  // 1. 自定义背景图 / 循环背景视频（config.bgMedia）
+  if (bgMedia) {
+    const kb = 1.04 + 0.04 * (0.5 + 0.5 * Math.sin(f / 120));
+    return (
+      <AbsoluteFill style={{background: p.bg, overflow: 'hidden'}}>
+        <AbsoluteFill style={{transform: `scale(${kb})`}}>
+          {isVid
+            ? <OffthreadVideo src={staticFile(bgMedia)} muted loop style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+            : <Img src={staticFile(bgMedia)} style={{width: '100%', height: '100%', objectFit: 'cover'}} />}
+        </AbsoluteFill>
+        <AbsoluteFill style={{background: p.dark ? `rgba(8,12,22,${bgDim})` : `rgba(250,248,244,${Math.min(0.75, bgDim)})`}} />
+        <AbsoluteFill style={{background: vignette}} />
+      </AbsoluteFill>
+    );
+  }
+
+  // 1.5 topo：高密度流体等高线地形波纹 + 坐标标尺（彻底告别单调色块）
+  if (bg === 'topo') {
+    const phase = f * 0.028;
+    const rings = Array.from({length: 14}, (_, i) => i);
+    const wavePath = (idx, baseY, amp, freq, shift) => {
+      const pts = [];
+      for (let x = -40; x <= 1040; x += 40) {
+        const rad = (x / 1000) * Math.PI * freq + phase + shift + idx * 0.22;
+        const y = baseY + Math.sin(rad) * amp + Math.cos(rad * 0.65 - idx * 0.35) * (amp * 0.55);
+        pts.push(`${x === -40 ? 'M' : 'L'}${x},${y.toFixed(1)}`);
+      }
+      return pts.join(' ');
+    };
+    const strokeMain = p.dark ? `${p.accent}52` : `${p.accent}36`;
+    const strokeSub = p.dark ? `${p.accent2}38` : `${p.ink}1C`;
+    return (
+      <AbsoluteFill style={{background: p.dark ? `radial-gradient(ellipse at 30% 20%, ${p.bg} 0%, #05070E 100%)` : `linear-gradient(150deg, #FFFFFF 0%, ${p.bg} 100%)`, overflow: 'hidden'}}>
+        <div style={{position: 'absolute', left: -140 + driftX * 0.5, top: -180, width: 1100, height: 820, borderRadius: '50%', background: `radial-gradient(closest-side, ${p.glowA}, transparent 72%)`, filter: 'blur(36px)', opacity: 0.72}} />
+        <div style={{position: 'absolute', right: -140 - driftX * 0.5, bottom: -180, width: 1100, height: 820, borderRadius: '50%', background: `radial-gradient(closest-side, ${p.glowB}, transparent 72%)`, filter: 'blur(36px)', opacity: 0.68}} />
+        {/* 全幅动态等高线矢量层 */}
+        <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position: 'absolute', inset: 0, width: '100%', height: '100%'}}>
+          {/* 左上 + 右下同心流体地形环 */}
+          {rings.map((i) => {
+            const rx = 120 + i * 42 + Math.sin(phase + i * 0.4) * 14;
+            const ry = 85 + i * 32 + Math.cos(phase + i * 0.3) * 12;
+            return (
+              <g key={`c${i}`}>
+                <ellipse cx={120 + Math.sin(phase) * 18} cy={140 + Math.cos(phase) * 14} rx={rx} ry={ry}
+                  transform={`rotate(${-24 + i * 2.5}, 120, 140)`} fill="none" stroke={i % 3 === 0 ? strokeMain : strokeSub} strokeWidth={i % 3 === 0 ? 1.8 : 1.1} />
+                <ellipse cx={890 - Math.sin(phase) * 16} cy={860 - Math.cos(phase) * 14} rx={rx * 1.08} ry={ry * 0.95}
+                  transform={`rotate(${18 - i * 2}, 890, 860)`} fill="none" stroke={i % 3 === 0 ? strokeMain : strokeSub} strokeWidth={i % 3 === 0 ? 1.8 : 1.1} />
+              </g>
+            );
+          })}
+          {/* 贯穿画面的柔和等高线波浪带 */}
+          {Array.from({length: 9}, (_, i) => (
+            <path key={`w${i}`} d={wavePath(i, 240 + i * 68, 36 + (i % 3) * 10, 2.2, i * 0.5)} fill="none" stroke={i % 2 === 0 ? strokeMain : strokeSub} strokeWidth={i === 4 ? 2.2 : 1.2} />
+          ))}
+        </svg>
+        {/* 精致四角定位十字 + 坐标标尺 */}
+        {[ [44, 44], [44, null], [null, 44], [null, null] ].map(([t, l], idx) => (
+          <div key={idx} style={{position: 'absolute', top: t ?? undefined, bottom: t === null ? 44 : undefined, left: l ?? undefined, right: l === null ? 44 : undefined,
+            fontFamily: MONO, fontSize: 18, letterSpacing: 3, color: p.dark ? 'rgba(255,255,255,.30)' : 'rgba(20,30,50,.28)', fontWeight: 700}}>
+            {['+ 01 // TOPO', '02 // LAYER +', '+ 03 // GRID', '2026 // AI +'][idx]}
+          </div>
+        ))}
+        <AbsoluteFill style={{backgroundImage: GRAIN, opacity: p.dark ? 0.16 : 0.28}} />
+        <AbsoluteFill style={{background: vignette}} />
+      </AbsoluteFill>
+    );
+  }
+
+  // 1.6 isometric：3D 等距立体几何浮块舞台（立体阴影 + 浮空呼吸 + 空间坐标线）
+  if (bg === 'isometric') {
+    const cube = (b, idx) => {
+      const bob = Math.sin(f / 32 + b.ph) * 16;
+      const topC = b.hi ? p.accent : (p.dark ? '#28334E' : '#FFFFFF');
+      const leftC = b.hi ? `${p.accent}BB` : (p.dark ? '#182136' : '#DCE4F2');
+      const rightC = b.hi ? p.accent2 : (p.dark ? '#111829' : '#C6D2E6');
+      const stroke = p.dark ? 'rgba(255,255,255,.16)' : 'rgba(20,35,70,.12)';
+      return (
+        <div key={idx} style={{position: 'absolute', left: `${b.x}%`, top: `${b.y}%`, transform: `translate(-50%, -50%) translateY(${bob}px) scale(${b.s * (portrait ? 0.9 : 1.15)})`}}>
+          <svg width="160" height="180" viewBox="0 0 160 180" style={{overflow: 'visible', filter: b.hi ? `drop-shadow(0 24px 36px ${p.accent}44)` : 'drop-shadow(0 22px 28px rgba(0,0,0,.22))'}}>
+            {/* 底部悬浮软影 */}
+            <polygon points="80,170 132,144 80,118 28,144" fill={p.dark ? 'rgba(0,0,0,.45)' : 'rgba(30,50,90,.12)'} />
+            {/* 顶面 */}
+            <polygon points="80,18 140,50 80,82 20,50" fill={topC} stroke={stroke} strokeWidth="1.5" />
+            {/* 左侧面 */}
+            <polygon points="20,50 80,82 80,142 20,110" fill={leftC} stroke={stroke} strokeWidth="1.5" />
+            {/* 右侧面 */}
+            <polygon points="140,50 80,82 80,142 140,110" fill={rightC} stroke={stroke} strokeWidth="1.5" />
+          </svg>
+        </div>
+      );
+    };
+    return (
+      <AbsoluteFill style={{background: p.dark ? `linear-gradient(145deg, ${p.bg} 0%, #050812 100%)` : `linear-gradient(145deg, #F9FBFF 0%, ${p.bg} 100%)`, overflow: 'hidden'}}>
+        {/* 等距 30° 建筑菱形参考底网 */}
+        <svg style={{position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: p.dark ? 0.22 : 0.35}}>
+          <defs>
+            <pattern id="isoGrid" width="120" height="69.28" patternUnits="userSpaceOnUse">
+              <path d="M0 34.64 L60 0 L120 34.64 L60 69.28 Z" fill="none" stroke={p.dark ? p.accent : p.ink} strokeOpacity="0.28" strokeWidth="1" />
+            </pattern>
+          </defs>
+          <rect width="100%" height="100%" fill="url(#isoGrid)" />
+        </svg>
+        <div style={{position: 'absolute', left: -120 + driftX * 0.5, top: -120, width: 1000, height: 800, borderRadius: '50%', background: `radial-gradient(closest-side, ${p.glowA}, transparent 72%)`, filter: 'blur(42px)', opacity: 0.72}} />
+        <div style={{position: 'absolute', right: -120 - driftX * 0.5, bottom: -140, width: 1000, height: 800, borderRadius: '50%', background: `radial-gradient(closest-side, ${p.glowB}, transparent 72%)`, filter: 'blur(42px)', opacity: 0.68}} />
+        {ISO_BLOCKS.map(cube)}
+        <AbsoluteFill style={{backgroundImage: GRAIN, opacity: p.dark ? 0.14 : 0.24}} />
+        <AbsoluteFill style={{background: vignette}} />
+      </AbsoluteFill>
+    );
+  }
+
+  // 1.7 network：科技节点拓扑网络 + 动态光脉冲穿梭 + 同心雷达 HUD 刻度
+  if (bg === 'network') {
+    const pulseT = (f % 90) / 90;
+    const lineCol = p.dark ? `${p.accent}55` : `${p.accent}44`;
+    return (
+      <AbsoluteFill style={{background: p.dark ? `radial-gradient(circle at 50% 45%, #111932 0%, ${p.bg} 62%, #04060D 100%)` : `linear-gradient(155deg, #F7FAFF 0%, ${p.bg} 100%)`, overflow: 'hidden'}}>
+        {/* 中心大型雷达同心圆与刻度环 */}
+        <svg viewBox="0 0 1000 1000" style={{position: 'absolute', left: '50%', top: '50%', width: portrait ? '130%' : '82%', height: portrait ? '85%' : '135%', transform: `translate(-50%, -50%) rotate(${f * 0.14}deg)`, opacity: p.dark ? 0.32 : 0.22}}>
+          <circle cx="500" cy="500" r="240" fill="none" stroke={p.accent} strokeWidth="1.5" strokeDasharray="10 14" />
+          <circle cx="500" cy="500" r="360" fill="none" stroke={p.accent2} strokeWidth="1.5" strokeDasharray="4 10" />
+          <circle cx="500" cy="500" r="460" fill="none" stroke={p.accent} strokeWidth="1" strokeDasharray="24 18" />
+          {Array.from({length: 24}, (_, k) => {
+            const ang = (k / 24) * Math.PI * 2;
+            const x1 = 500 + Math.cos(ang) * 348, y1 = 500 + Math.sin(ang) * 348;
+            const x2 = 500 + Math.cos(ang) * 372, y2 = 500 + Math.sin(ang) * 372;
+            return <line key={k} x1={x1} y1={y1} x2={x2} y2={y2} stroke={p.accent2} strokeWidth={k % 3 === 0 ? 3 : 1.2} />;
+          })}
+        </svg>
+        {/* 节点连线与沿线流动的光脉冲 */}
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{position: 'absolute', inset: 0, width: '100%', height: '100%'}}>
+          {NET_EDGES.map(([a, b], idx) => {
+            const na = NET_NODES[a], nb = NET_NODES[b];
+            const ax = na[0] + Math.sin(f / 45 + a) * 1.1, ay = na[1] + Math.cos(f / 50 + a) * 1.1;
+            const bx = nb[0] + Math.sin(f / 45 + b) * 1.1, by = nb[1] + Math.cos(f / 50 + b) * 1.1;
+            const pt = (pulseT + idx * 0.13) % 1;
+            const px = ax + (bx - ax) * pt, py = ay + (by - ay) * pt;
+            return (
+              <g key={idx}>
+                <line x1={ax} y1={ay} x2={bx} y2={by} stroke={lineCol} strokeWidth="0.22" />
+                {idx % 2 === 0 && <circle cx={px} cy={py} r="0.52" fill={p.accent2} opacity="0.92" />}
+              </g>
+            );
+          })}
+          {NET_NODES.map(([nx, ny], i) => {
+            const x = nx + Math.sin(f / 45 + i) * 1.1, y = ny + Math.cos(f / 50 + i) * 1.1;
+            return (
+              <g key={i}>
+                <circle cx={x} cy={y} r="1.25" fill={p.accent} opacity="0.22" />
+                <circle cx={x} cy={y} r="0.48" fill={i % 3 === 0 ? p.accent2 : p.accent} opacity="0.9" />
+              </g>
+            );
+          })}
+        </svg>
+        <AbsoluteFill style={{backgroundImage: GRAIN, opacity: 0.16}} />
+        <AbsoluteFill style={{background: vignette}} />
+      </AbsoluteFill>
+    );
+  }
+
+  // 1.8 editorial：潮流杂志巨字跑马灯水印 + 半调网点 Halftone + 标尺刻度（视觉密度极高！）
+  if (bg === 'editorial') {
+    const scrollA = -((f * 2.2) % 900);
+    const scrollB = ((f * 1.8) % 900) - 900;
+    const wmCol = p.dark ? 'rgba(255,255,255,.055)' : 'rgba(20,24,36,.055)';
+    const wmStroke = p.dark ? `${p.accent}24` : `${p.accent}22`;
+    const rowText = 'WORKFLOW · MOTION · SYSTEM · DESIGN · SIGNAL · AI STUDIO · ';
+    return (
+      <AbsoluteFill style={{background: p.bg, overflow: 'hidden'}}>
+        {/* 半调复古网点 + 斜向柔光 */}
+        <AbsoluteFill style={{backgroundImage: `radial-gradient(${p.dark ? 'rgba(255,255,255,.11)' : 'rgba(20,24,36,.10)'} 2px, transparent 2px)`, backgroundSize: '20px 20px', opacity: 0.72}} />
+        <div style={{position: 'absolute', left: -160, top: -180, width: 1100, height: 800, borderRadius: '50%', background: `radial-gradient(closest-side, ${p.glowA}, transparent 72%)`, opacity: 0.65}} />
+        <div style={{position: 'absolute', right: -160, bottom: -180, width: 1100, height: 800, borderRadius: '50%', background: `radial-gradient(closest-side, ${p.glowB}, transparent 72%)`, opacity: 0.6}} />
+        {/* 潮流巨字斜排动态跑马灯水印 */}
+        <div style={{position: 'absolute', inset: '-18%', transform: 'rotate(-10deg)', display: 'flex', flexDirection: 'column', justifyContent: 'space-around', pointerEvents: 'none', overflow: 'hidden'}}>
+          {[0, 1, 2, 3, 4].map((r) => (
+            <div key={r} style={{whiteSpace: 'nowrap', fontFamily: MONO, fontWeight: 900, fontSize: portrait ? 136 : 156, letterSpacing: 12, lineHeight: 0.95,
+              transform: `translateX(${r % 2 === 0 ? scrollA : scrollB}px)`,
+              color: r % 2 === 0 ? wmCol : 'transparent',
+              WebkitTextStroke: r % 2 === 0 ? 'none' : `2px ${wmStroke}`}}>
+              {rowText + rowText}
+            </div>
+          ))}
+        </div>
+        {/* 上下电影胶片/杂志标尺刻度边栏 */}
+        <div style={{position: 'absolute', left: 36, right: 36, top: 26, height: 18, borderBottom: `1.5px solid ${p.dark ? 'rgba(255,255,255,.18)' : 'rgba(20,24,36,.16)'}`, display: 'flex', justifyContent: 'space-between', fontFamily: MONO, fontSize: 14, color: p.dark ? 'rgba(255,255,255,.32)' : 'rgba(20,24,36,.32)'}}>
+          <span>ISSUE // 2026</span><span>RATIO {portrait ? '9:16' : '16:9'}</span><span>FRAME {String(f).padStart(4, '0')}</span>
+        </div>
+        <div style={{position: 'absolute', left: 36, right: 36, bottom: 26, height: 18, borderTop: `1.5px solid ${p.dark ? 'rgba(255,255,255,.18)' : 'rgba(20,24,36,.16)'}`, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', fontFamily: MONO, fontSize: 14, color: p.dark ? 'rgba(255,255,255,.32)' : 'rgba(20,24,36,.32)'}}>
+          <span>MOTION ENGINE</span><span>● REC</span><span>VISUAL ARCHIVE</span>
+        </div>
+        <AbsoluteFill style={{backgroundImage: GRAIN, opacity: p.dark ? 0.16 : 0.30}} />
+        <AbsoluteFill style={{background: vignette}} />
+      </AbsoluteFill>
+    );
+  }
+
+  // 2. ambient：实拍口播动态虚化铺底（人在动，背景环境光影跟着呼吸）
+  if (bg === 'ambient' && talk) {
+    return (
+      <AbsoluteFill style={{background: p.bg, overflow: 'hidden'}}>
+        <AbsoluteFill style={{transform: 'scale(1.26)', filter: p.dark ? 'blur(46px) saturate(1.35) brightness(0.55)' : 'blur(48px) saturate(1.25) brightness(1.06)'}}>
+          <OffthreadVideo src={staticFile(talk)} muted style={{width: '100%', height: '100%', objectFit: 'cover'}} />
+        </AbsoluteFill>
+        <AbsoluteFill style={{background: p.dark
+          ? `linear-gradient(155deg, ${p.bg}B8 0%, rgba(8,12,22,.56) 50%, ${p.bg}CC 100%)`
+          : `linear-gradient(155deg, ${p.bg}A8 0%, rgba(255,255,255,.52) 52%, ${p.bg}BF 100%)`}} />
+        <div style={{position: 'absolute', left: -180 + driftX, top: -160 + driftY * 0.5, width: 1100, height: 820, borderRadius: '50%', background: `radial-gradient(closest-side, ${p.glowA}, transparent)`, filter: 'blur(36px)', opacity: 0.72}} />
+        <div style={{position: 'absolute', right: -160 - driftX, bottom: -180, width: 1100, height: 820, borderRadius: '50%', background: `radial-gradient(closest-side, ${p.glowB}, transparent)`, filter: 'blur(36px)', opacity: 0.65}} />
+        <AbsoluteFill style={{backgroundImage: GRAIN, opacity: p.dark ? 0.16 : 0.28}} />
+        <AbsoluteFill style={{background: vignette}} />
+      </AbsoluteFill>
+    );
+  }
+
+  // 3. perspective：3D 透视推进空间网格 + 地平线发光 + 流动光束 + 星尘
+  if (bg === 'perspective') {
+    const horizon = portrait ? '56%' : '54%';
+    return (
+      <AbsoluteFill style={{background: `linear-gradient(180deg, ${p.bg} 0%, #05070B 100%)`, overflow: 'hidden'}}>
+        {/* 上方空间斜向光束 */}
+        <div style={{position: 'absolute', left: '12%', top: -180, width: 520, height: 1100, background: `linear-gradient(180deg, ${p.glowA}, transparent 75%)`, transform: `rotate(${-22 + rot * 0.4}deg) translateX(${driftX * 0.5}px)`, filter: 'blur(54px)', opacity: 0.85}} />
+        <div style={{position: 'absolute', right: '8%', top: -140, width: 480, height: 1050, background: `linear-gradient(180deg, ${p.glowB}, transparent 75%)`, transform: `rotate(${24 - rot * 0.4}deg) translateX(${-driftX * 0.5}px)`, filter: 'blur(54px)', opacity: 0.75}} />
+        {/* 微星尘 */}
+        {STARS.map((st, i) => (
+          <div key={i} style={{position: 'absolute', left: `${st.x}%`, top: `${st.y}%`, width: st.s, height: st.s, borderRadius: 99, background: i % 2 ? p.accent2 : '#FFFFFF',
+            opacity: 0.22 + 0.35 * (0.5 + 0.5 * Math.sin(f / 26 + st.ph))}} />
+        ))}
+        {/* 地平线辉光 */}
+        <div style={{position: 'absolute', left: '-10%', right: '-10%', top: horizon, height: 220, marginTop: -110, background: `radial-gradient(ellipse at 50% 50%, ${p.glowA}, ${p.glowB} 45%, transparent 72%)`, filter: 'blur(26px)', opacity: 0.9}} />
+        <div style={{position: 'absolute', left: 0, right: 0, top: horizon, height: 2, background: `linear-gradient(90deg, transparent 5%, ${p.accent}AA 35%, ${p.accent2}CC 50%, ${p.accent}AA 65%, transparent 95%)`}} />
+        {/* 下半屏真 3D 透视推进网格 */}
+        <div style={{position: 'absolute', left: '-25%', right: '-25%', top: horizon, bottom: '-20%', perspective: '520px', overflow: 'hidden'}}>
+          <div style={{position: 'absolute', inset: 0, transformOrigin: '50% 0%', transform: 'rotateX(68deg) scale(1.48)',
+            backgroundImage: `linear-gradient(${p.accent}66 2px, transparent 2px), linear-gradient(90deg, ${p.accent2}55 2px, transparent 2px)`,
+            backgroundSize: '72px 72px', backgroundPosition: `0px ${gridMove}px`,
+            WebkitMaskImage: 'linear-gradient(180deg, transparent 0%, rgba(0,0,0,1) 20%, rgba(0,0,0,.78) 100%)',
+            maskImage: 'linear-gradient(180deg, transparent 0%, rgba(0,0,0,1) 20%, rgba(0,0,0,.78) 100%)'}} />
+        </div>
+        <AbsoluteFill style={{backgroundImage: GRAIN, opacity: 0.18}} />
+        <AbsoluteFill style={{background: vignette}} />
+      </AbsoluteFill>
+    );
+  }
+
+  // 4. aurora：电影级极光流体光幕（三层大尺度斜向流光 + 中心聚光 + 胶片颗粒）
+  if (bg === 'aurora') {
+    return (
+      <AbsoluteFill style={{background: p.bg, overflow: 'hidden'}}>
+        <div style={{position: 'absolute', left: '-22%', top: '-18%', width: '95%', height: '68%', borderRadius: '46%',
+          background: `radial-gradient(ellipse at 45% 50%, ${p.glowA}, transparent 70%)`,
+          transform: `translate(${driftX}px, ${driftY * 0.6}px) rotate(${-16 + rot}deg) scale(1.18)`, filter: 'blur(64px)', opacity: 0.95}} />
+        <div style={{position: 'absolute', right: '-24%', bottom: '-18%', width: '95%', height: '72%', borderRadius: '44%',
+          background: `radial-gradient(ellipse at 55% 50%, ${p.glowB}, transparent 70%)`,
+          transform: `translate(${-driftX}px, ${-driftY * 0.6}px) rotate(${18 - rot}deg) scale(1.22)`, filter: 'blur(68px)', opacity: 0.92}} />
+        {/* 中央流光丝带 */}
+        <div style={{position: 'absolute', left: '-15%', right: '-15%', top: '28%', height: '42%',
+          background: `linear-gradient(110deg, transparent 10%, ${p.glowA} 38%, ${p.glowB} 64%, transparent 90%)`,
+          transform: `skewY(${-9 + rot * 0.3}deg) translateY(${driftY * 0.45}px)`, filter: 'blur(52px)', opacity: 0.55}} />
+        {/* 极细建筑网格点缀（暗夜空间层次） */}
+        <AbsoluteFill style={{backgroundImage: `linear-gradient(${p.line} 1px, transparent 1px), linear-gradient(90deg, ${p.line} 1px, transparent 1px)`, backgroundSize: '88px 88px', opacity: 0.55}} />
+        <AbsoluteFill style={{backgroundImage: GRAIN, opacity: 0.22}} />
+        <AbsoluteFill style={{background: vignette}} />
+      </AbsoluteFill>
+    );
+  }
+
+  // 5. studio：实体美术纸纹 + 自然斜角窗影光斑（彻底治好浅色系空白 PPT 感）
+  if (bg === 'studio') {
+    const sunShift = Math.sin(f / 80) * 55;
+    return (
+      <AbsoluteFill style={{background: `linear-gradient(135deg, #FFFFFF 0%, ${p.bg} 42%, ${p.bg} 100%)`, overflow: 'hidden'}}>
+        {/* 柔和环境色光比 */}
+        <div style={{position: 'absolute', right: -160 + sunShift, top: -220, width: 1200, height: 920, borderRadius: '50%', background: `radial-gradient(closest-side, ${p.glowA}, transparent 72%)`, opacity: 0.72}} />
+        <div style={{position: 'absolute', left: -200 - sunShift * 0.6, bottom: -260, width: 1150, height: 880, borderRadius: '50%', background: `radial-gradient(closest-side, ${p.glowB}, transparent 72%)`, opacity: 0.65}} />
+        {/* 自然 45° 窗格柔光柱与阴影（缓慢移动模拟自然阳光） */}
+        <div style={{position: 'absolute', inset: '-30%', transform: `rotate(-26deg) translateX(${sunShift}px)`, pointerEvents: 'none', opacity: 0.55}}>
+          <div style={{position: 'absolute', left: '12%', top: 0, bottom: 0, width: '16%', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,.88), transparent)', filter: 'blur(26px)'}} />
+          <div style={{position: 'absolute', left: '42%', top: 0, bottom: 0, width: '20%', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,.78), transparent)', filter: 'blur(32px)'}} />
+          <div style={{position: 'absolute', left: '74%', top: 0, bottom: 0, width: '14%', background: 'linear-gradient(90deg, transparent, rgba(255,255,255,.70), transparent)', filter: 'blur(28px)'}} />
+          {/* 柔和窗框斜影 */}
+          <div style={{position: 'absolute', left: '31%', top: 0, bottom: 0, width: '7%', background: 'linear-gradient(90deg, transparent, rgba(20,30,50,.09), transparent)', filter: 'blur(18px)'}} />
+          <div style={{position: 'absolute', left: '64%', top: 0, bottom: 0, width: '6%', background: 'linear-gradient(90deg, transparent, rgba(20,30,50,.08), transparent)', filter: 'blur(18px)'}} />
+        </div>
+        {/* 细腻画纸肌理 + 微弱排印坐标网格 */}
+        <AbsoluteFill style={{backgroundImage: `linear-gradient(${p.line} 1px, transparent 1px), linear-gradient(90deg, ${p.line} 1px, transparent 1px)`, backgroundSize: '72px 72px', opacity: 0.65}} />
+        <AbsoluteFill style={{backgroundImage: GRAIN, opacity: 0.65}} />
+        <AbsoluteFill style={{background: vignette}} />
+      </AbsoluteFill>
+    );
+  }
+
+  // 6. 原有基础材质（全部增强光影层次、动态幅度与暗角）
   const glows = (big) => (
     <>
-      <div style={{position: 'absolute', left: -260 + drift, top: -220, width: big ? 1200 : 900, height: big ? 900 : 700, borderRadius: '50%', background: `radial-gradient(closest-side, ${p.glowA}, transparent)`}} />
-      <div style={{position: 'absolute', right: -240 - drift, bottom: -260, width: big ? 1250 : 980, height: big ? 950 : 720, borderRadius: '50%', background: `radial-gradient(closest-side, ${p.glowB}, transparent)`}} />
+      <div style={{position: 'absolute', left: -220 + driftX * 0.7, top: -200 + driftY * 0.5, width: big ? 1320 : 1020, height: big ? 980 : 780, borderRadius: '50%', background: `radial-gradient(closest-side, ${p.glowA}, transparent 72%)`, filter: 'blur(28px)'}} />
+      <div style={{position: 'absolute', right: -200 - driftX * 0.7, bottom: -220 - driftY * 0.5, width: big ? 1350 : 1050, height: big ? 1020 : 800, borderRadius: '50%', background: `radial-gradient(closest-side, ${p.glowB}, transparent 72%)`, filter: 'blur(28px)'}} />
     </>
   );
   const layer = {
     grid: <AbsoluteFill style={{backgroundImage: `linear-gradient(${p.line} 1px, transparent 1px), linear-gradient(90deg, ${p.line} 1px, transparent 1px)`, backgroundSize: '48px 48px'}} />,
     darkgrid: <AbsoluteFill style={{backgroundImage: `linear-gradient(${p.line} 1px, transparent 1px), linear-gradient(90deg, ${p.line} 1px, transparent 1px)`, backgroundSize: '64px 64px'}} />,
     scan: <AbsoluteFill style={{backgroundImage: `repeating-linear-gradient(0deg, ${p.line} 0 2px, transparent 2px 6px)`}} />,
-    dots: <AbsoluteFill style={{backgroundImage: `radial-gradient(${p.line} 2.5px, transparent 2.5px)`, backgroundSize: '32px 32px'}} />,
+    dots: <AbsoluteFill style={{backgroundImage: `radial-gradient(${p.line} 3px, transparent 3px)`, backgroundSize: '32px 32px'}} />,
     paper: <AbsoluteFill style={{backgroundImage: GRAIN, opacity: 0.9}} />,
-    chalk: <AbsoluteFill style={{backgroundImage: GRAIN, opacity: 0.35, mixBlendMode: 'screen'}} />,
-    lined: <AbsoluteFill style={{backgroundImage: `repeating-linear-gradient(0deg, transparent 0 55px, ${p.line} 55px 56px)`}}><div style={{position: 'absolute', left: 150, top: 0, bottom: 0, width: 2, background: 'rgba(230,80,80,.25)'}} /></AbsoluteFill>,
+    chalk: <AbsoluteFill style={{backgroundImage: GRAIN, opacity: 0.42, mixBlendMode: 'screen'}} />,
+    lined: <AbsoluteFill style={{backgroundImage: `repeating-linear-gradient(0deg, transparent 0 55px, ${p.line} 55px 56px)`}}><div style={{position: 'absolute', left: 150, top: 0, bottom: 0, width: 2.5, background: 'rgba(230,80,80,.30)'}} /></AbsoluteFill>,
     plain: <AbsoluteFill style={{backgroundImage: `linear-gradient(90deg, ${p.line} 1px, transparent 1px)`, backgroundSize: '240px 100%'}} />,
   }[bg];
   const base = bg === 'sunset' ? `linear-gradient(180deg, ${p.bg} 0%, #6A2C4A 55%, #C8553D 100%)` : p.bg;
@@ -81,7 +415,8 @@ const Stage = () => {
     <AbsoluteFill style={{background: base, overflow: 'hidden'}}>
       {glows(bg === 'blobs' || bg === 'sunset' || bg === 'darkglow')}
       {layer}
-      {bg === 'chalk' && <AbsoluteFill style={{background: 'radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.35))'}} />}
+      <AbsoluteFill style={{backgroundImage: GRAIN, opacity: p.dark ? 0.16 : 0.25}} />
+      <AbsoluteFill style={{background: vignette}} />
     </AbsoluteFill>
   );
 };
@@ -616,7 +951,143 @@ const Doc = ({s}) => {
   );
 };
 
-const CARDS = {cards3: Cards3, window: Window, list: List, stat: Stat, quote: Quote, pill: PillCard, image: ImageCard, screen: ScreenCard, chat: Chat, flow: Flow, doc: Doc};
+// 对比 PK：左右（竖屏窄区可上下）对冲对比两套方案 + 中间 VS 徽章冲击落位
+const CompareSide = ({side, a, atHead, atItems, narrow}) => {
+  const L = useLook();
+  const {p} = L;
+  const q = useItem(a, atHead);
+  const tone = side.tone || 'neutral';
+  const col = tone === 'bad' ? '#E84848' : tone === 'good' ? '#1FA968' : p.accent;
+  const mark = tone === 'bad' ? '✕' : tone === 'good' ? '✓' : '•';
+  return (
+    <Box style={{width: narrow ? 820 : 540, padding: narrow ? '26px 34px' : '34px 38px', borderTop: `8px solid ${col}`, opacity: q, transform: `${L.motion.enter(q)}`}}>
+      <div style={{display: 'flex', alignItems: 'center', gap: 14, marginBottom: 18}}>
+        <div style={{width: 44, height: 44, borderRadius: 22, background: col, color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 900, fontSize: 24, flexShrink: 0}}>{mark}</div>
+        <Title size={narrow ? 42 : 44} style={{color: col}}>{side.label}</Title>
+      </div>
+      {(side.items || []).map((t, k) => {
+        const iq = useItem(a, (atItems && atItems[k]) ?? (atHead + 8 + k * 8));
+        return (
+          <div key={k} style={{display: 'flex', alignItems: 'center', gap: 14, margin: narrow ? '12px 0' : '18px 0', fontFamily: L.font.body, fontWeight: 700, fontSize: narrow ? 32 : 34, color: p.ink, opacity: iq, transform: `translateX(${(1 - iq) * -24}px)`}}>
+            <span style={{color: col, fontWeight: 900}}>{mark}</span>
+            <span>{t}</span>
+          </div>
+        );
+      })}
+    </Box>
+  );
+};
+const Compare = ({s}) => {
+  const B = beatsOf(s);
+  const {p: pr, out, a, L} = useEnter(s, B.appear);
+  const {p} = L;
+  const c = s.card;
+  const vsQ = useItem(a, B.vs ?? 24);
+  const pl = useItem(a, B.pill ?? 9999);
+  const narrow = zoneFor(L, s).stack;
+  return (
+    <Center out={out} s={s}>
+      {c.title && <div style={{textAlign: 'center', marginBottom: narrow ? 26 : 42, opacity: pr, transform: L.motion.enter(pr)}}><Title size={narrow ? 56 : 64}>{c.title}</Title></div>}
+      <div style={{position: 'relative', display: 'flex', flexDirection: narrow ? 'column' : 'row', alignItems: 'center', gap: narrow ? 20 : 38}}>
+        <CompareSide side={c.left} a={a} atHead={B.left ?? 10} atItems={B.leftItems} narrow={narrow} />
+        <div style={{width: narrow ? 88 : 96, height: narrow ? 88 : 96, borderRadius: 999, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center',
+          background: `linear-gradient(135deg, ${p.accent}, ${p.accent2})`, color: onAccent(p), fontFamily: MONO, fontWeight: 900, fontSize: 34,
+          boxShadow: `0 12px 34px ${p.accent}66`, opacity: vsQ, transform: `scale(${1.5 - 0.5 * vsQ}) rotate(${(1 - vsQ) * -16}deg)`, zIndex: 2}}>
+          {c.vs || 'VS'}
+        </div>
+        <CompareSide side={c.right} a={a} atHead={B.right ?? 30} atItems={B.rightItems} narrow={narrow} />
+      </div>
+      {c.pill && <div style={{marginTop: narrow ? 28 : 42}}><Pill q={pl}>{c.pill}</Pill></div>}
+    </Center>
+  );
+};
+
+// 数据图：柱状图（bar）或折线趋势图（line），带弹簧生长 + 数字跳动 + 重点高亮
+const ChartBar = ({d, k, maxV, a, at, unit, barW}) => {
+  const L = useLook();
+  const {p} = L;
+  const q = useItem(a, at);
+  const ratio = Math.max(0.08, Math.abs(d.value) / Math.max(1e-6, maxV));
+  const maxH = L.portrait ? 290 : 275;
+  const h = Math.round(maxH * ratio * q);
+  const shown = Number.isInteger(d.value) ? Math.round(d.value * q) : (d.value * q).toFixed(1);
+  const hi = !!d.highlight;
+  const fill = hi ? `linear-gradient(180deg, ${p.accent2}, ${p.accent})` : (p.dark ? 'rgba(255,255,255,.22)' : 'rgba(30,45,80,.18)');
+  return (
+    <div style={{display: 'flex', flexDirection: 'column', alignItems: 'center', width: barW}}>
+      <div style={{height: maxH + 64, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', alignItems: 'center', width: '100%'}}>
+        <div style={{fontFamily: MONO, fontWeight: 900, fontSize: hi ? 42 : 34, color: hi ? p.accent : p.ink, marginBottom: 10, opacity: q}}>
+          {shown}{unit || ''}
+        </div>
+        <div style={{width: '70%', height: h, borderRadius: '14px 14px 4px 4px', background: fill,
+          boxShadow: hi ? `0 12px 32px ${p.accent}55` : 'none'}} />
+      </div>
+      <div style={{marginTop: 16, fontFamily: L.font.body, fontWeight: hi ? 900 : 700, fontSize: 28, color: hi ? p.ink : p.sub, textAlign: 'center', lineHeight: 1.25}}>{d.label}</div>
+    </div>
+  );
+};
+const Chart = ({s}) => {
+  const B = beatsOf(s);
+  const {p: pr, out, f, a, L} = useEnter(s, B.appear);
+  const {p} = L;
+  const c = s.card;
+  const data = c.data || [];
+  const maxV = Math.max(...data.map((d) => Math.abs(d.value)), 1);
+  const pl = useItem(a, B.pill ?? 9999);
+  const isLine = c.kind === 'line';
+  const boxW = L.portrait ? 880 : 1060;
+  const barW = Math.min(200, Math.floor((boxW - 120) / Math.max(2, data.length)));
+  // 折线图几何点位
+  const svgW = boxW - 120, svgH = L.portrait ? 340 : 380, padX = 70, padY = 54;
+  const minV = Math.min(...data.map((d) => d.value), 0);
+  const spanV = Math.max(1e-6, Math.max(...data.map((d) => d.value)) - minV);
+  const pts = data.map((d, k) => ({
+    x: padX + (data.length === 1 ? 0 : (k / (data.length - 1)) * (svgW - padX * 2)),
+    y: svgH - padY - ((d.value - minV) / spanV) * (svgH - padY * 2),
+    d, at: (B.items && B.items[k]) ?? (16 + k * 10),
+  }));
+  const lineP = isLine ? interpolate(f - a, [B.appear + 6, ((B.items && B.items[B.items.length - 1]) || 40) + 12], [0, 1], CLAMP) : 0;
+  return (
+    <Center out={out} s={s} media>
+      <Box style={{width: boxW, padding: L.portrait ? '32px 38px 28px' : '34px 52px 30px', opacity: pr, transform: L.motion.enter(pr)}}>
+        <Title size={L.portrait ? 46 : 48} style={{textAlign: 'center', marginBottom: 16}}>{c.title}</Title>
+        {!isLine ? (
+          <div style={{display: 'flex', justifyContent: 'space-around', alignItems: 'flex-end', borderBottom: `3px solid ${p.dark ? 'rgba(255,255,255,.16)' : 'rgba(0,0,0,.10)'}`, paddingBottom: 6}}>
+            {data.map((d, k) => <ChartBar key={k} d={d} k={k} maxV={maxV} a={a} at={(B.items && B.items[k]) ?? (16 + k * 10)} unit={c.unit} barW={barW} />)}
+          </div>
+        ) : (
+          <div style={{position: 'relative', width: svgW, height: svgH + 54, margin: '0 auto'}}>
+            <svg width={svgW} height={svgH} style={{overflow: 'visible'}}>
+              {[0.25, 0.5, 0.75, 1].map((g) => <line key={g} x1={padX} x2={svgW - padX} y1={svgH - padY - g * (svgH - padY * 2)} y2={svgH - padY - g * (svgH - padY * 2)} stroke={p.dark ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.07)'} strokeDasharray="8 8" strokeWidth="2" />)}
+              {pts.slice(1).map((pt, k) => {
+                const prev = pts[k];
+                const seg = interpolate(lineP * (pts.length - 1), [k, k + 1], [0, 1], CLAMP);
+                if (seg <= 0) return null;
+                return <line key={k} x1={prev.x} y1={prev.y} x2={prev.x + (pt.x - prev.x) * seg} y2={prev.y + (pt.y - prev.y) * seg} stroke={p.accent} strokeWidth="8" strokeLinecap="round" />;
+              })}
+              {pts.map((pt, k) => {
+                const q = useItem(a, pt.at);
+                const hi = !!pt.d.highlight;
+                return (
+                  <g key={k} opacity={q}>
+                    <circle cx={pt.x} cy={pt.y} r={(hi ? 16 : 11) * q} fill={hi ? p.accent2 : p.accent} stroke={p.card} strokeWidth="4" />
+                    <text x={pt.x} y={pt.y - 24} textAnchor="middle" fill={hi ? p.accent : p.ink} fontSize={hi ? 38 : 30} fontWeight="900" fontFamily={MONO}>{pt.d.value}{c.unit || ''}</text>
+                  </g>
+                );
+              })}
+            </svg>
+            <div style={{display: 'flex', justifyContent: 'space-between', padding: `8px ${padX - 30}px 0`}}>
+              {pts.map((pt, k) => <div key={k} style={{width: 140, textAlign: 'center', fontFamily: L.font.body, fontWeight: pt.d.highlight ? 900 : 700, fontSize: 26, color: pt.d.highlight ? p.ink : p.sub}}>{pt.d.label}</div>)}
+            </div>
+          </div>
+        )}
+      </Box>
+      {c.pill && <div style={{marginTop: 34}}><Pill q={pl}>{c.pill}</Pill></div>}
+    </Center>
+  );
+};
+
+const CARDS = {cards3: Cards3, window: Window, list: List, stat: Stat, quote: Quote, pill: PillCard, image: ImageCard, screen: ScreenCard, chat: Chat, flow: Flow, doc: Doc, compare: Compare, chart: Chart};
 
 // ---------- 叠在全屏口播上的元素：放在头像的对侧 ----------
 // 竖屏：一律放左边（右边是点赞评论那列），章节卡和便签放在胸前，不挡脸
@@ -682,9 +1153,39 @@ const Pics = ({s}) => {
   );
 };
 
-const Overlay = ({s, corner}) => {
+// 背后大字：有抠像文件 matte 时压在人头背后被人遮住一截；没有 matte 时自动贴在头顶上方，不挡脸
+const BehindText = ({s, hasMatte}) => {
+  const L = useLook();
+  const {p} = L;
+  const f = useCurrentFrame();
+  const {fps} = useVideoConfig();
+  const B = beatsOf(s);
+  const o = s.overlay;
+  const at = B.behind ?? 4;
+  const q = spring({frame: f - s.from * fps - at, fps, config: {damping: 12, stiffness: 230}});
+  const out = interpolate(f, [s.to * fps - L.handoff * fps, s.to * fps], [1, 0], CLAMP);
+  const fb = faceBoxOf(L);
+  const chars = [...String(o.text || '')].length;
+  const size = L.portrait
+    ? Math.min(200, Math.round(920 / Math.max(3, chars)))
+    : (hasMatte ? Math.min(230, Math.round(1450 / Math.max(4, chars))) : Math.min(132, Math.round(1100 / Math.max(4, chars))));
+  // 有抠像时落在人物肩头背后（视觉最炸）；无抠像时竖屏放头顶上方，横屏贴顶部安全区防压头
+  const top = hasMatte
+    ? (fb ? Math.max(140, Math.round(fb.y0 - size * 0.25)) : (L.portrait ? 340 : 120))
+    : (L.portrait ? (fb ? Math.max(210, Math.round(fb.y0 - size - 36)) : 220) : 96);
+  return (
+    <div style={{position: 'absolute', left: 0, right: 0, top, textAlign: 'center', pointerEvents: 'none', opacity: q * out, transform: `scale(${1.22 - 0.22 * q})`}}>
+      {o.sub && <div style={{fontFamily: L.font.sub, fontWeight: 900, fontSize: L.portrait ? 38 : 42, letterSpacing: 6, color: p.keyword, marginBottom: 8, textShadow: '0 4px 18px rgba(0,0,0,.6)'}}>{o.sub}</div>}
+      <div style={{fontFamily: L.font.title, fontWeight: 900, fontSize: size, lineHeight: 1.05, letterSpacing: 4,
+        color: '#FFFFFF', textShadow: `0 12px 44px rgba(0,0,0,.55), 0 0 32px ${p.accent}55`}}>{o.text}</div>
+    </div>
+  );
+};
+
+const Overlay = ({s, corner, hasMatte}) => {
   if (s.overlay.type === 'pics') return <Pics s={s} />;
   if (s.overlay.type === 'steps') return <Steps s={s} />;
+  if (s.overlay.type === 'behind') return hasMatte ? null : <BehindText s={s} hasMatte={false} />;
   return <OverlayCard s={s} corner={corner} />;
 };
 const OverlayCard = ({s, corner}) => {
@@ -774,8 +1275,45 @@ const Subtitle = ({subs, size, bottom}) => {
   const t = f / fps;
   const cur = subs.find((s) => t >= s.from && t < s.to);
   if (!cur) return null;
-  const parts = cur.text.split(/(\[[^\]]+\])/);
   const kw = L.p.keyword;
+  // kinetic：逐词动态高亮（当前说到哪几个字就放大弹出+亮色强调）
+  if (L.subtitle === 'kinetic') {
+    const raw = cur.text.replace(/[[\]]/g, '');
+    const tokens = cur.words && cur.words.length
+      ? cur.words.map((w) => ({text: w[0], a: w[1], b: w[2]}))
+      : (() => {
+        const segs = raw.match(/[A-Za-z0-9_.+-]+|[\u4e00-\u9fff]{1,2}|[^\s]/g) || [raw];
+        const total = segs.reduce((n, x) => n + x.length, 0) || 1;
+        let acc = 0;
+        return segs.map((seg) => {
+          const a = cur.from + (acc / total) * (cur.to - cur.from);
+          acc += seg.length;
+          const b = cur.from + (acc / total) * (cur.to - cur.from);
+          return {text: seg, a, b};
+        });
+      })();
+    return (
+      <div style={{position: 'absolute', bottom, left: L.portrait ? 60 : 80, right: L.portrait ? 60 : 80, textAlign: 'center', lineHeight: 1.45}}>
+        <span style={{fontSize: size, fontFamily: L.font.sub, fontWeight: L.font.subWeight, letterSpacing: 1}}>
+          {tokens.map((tk, i) => {
+            const active = t >= tk.a && t < tk.b;
+            const past = t >= tk.b;
+            const pop = active ? spring({frame: Math.max(0, f - tk.a * fps), fps, config: {damping: 12, stiffness: 260}}) : 0;
+            return (
+              <span key={i} style={{display: 'inline-block', padding: '0 2px',
+                color: active ? kw : past ? '#FFFFFF' : 'rgba(255,255,255,.58)',
+                WebkitTextStroke: '7px rgba(10,14,26,.92)', paintOrder: 'stroke fill',
+                textShadow: active ? `0 0 24px ${kw}88, 0 4px 16px rgba(0,0,0,.6)` : '0 3px 12px rgba(0,0,0,.5)',
+                transform: active ? `scale(${1 + 0.14 * pop}) translateY(${-5 * pop}px)` : 'scale(1)'}}>
+                {tk.text}
+              </span>
+            );
+          })}
+        </span>
+      </div>
+    );
+  }
+  const parts = cur.text.split(/(\[[^\]]+\])/);
   const look = SUB_LOOKS[L.subtitle] || SUB_LOOKS.stroke;
   const band = L.subtitle === 'band' ? {background: 'linear-gradient(90deg, rgba(8,10,16,0), rgba(8,10,16,.86) 24%, rgba(8,10,16,.86) 76%, rgba(8,10,16,0))', padding: '10px 0'} : null;
   return (
@@ -791,7 +1329,7 @@ const Subtitle = ({subs, size, bottom}) => {
 // props: shots, subs, look（resolveStyle 的结果）, modules, talk, matte, source, avatar, subtitle, music, handoff, portraitLayout, measured, label
 // 横屏还是竖屏看画布尺寸（config.js 的 orientation 决定）
 export const Film = (props) => {
-  const {look, modules: M, talk, matte, source, avatar, music, handoff, label} = props;
+  const {look, modules: M, talk, matte, source, avatar, music, handoff, label, bgMedia, bgDim} = props;
   const f = useCurrentFrame();
   const {fps, durationInFrames, width, height} = useVideoConfig();
   const lay = layoutOf(width, height, props.portraitLayout);
@@ -810,11 +1348,13 @@ export const Film = (props) => {
   const talkOpacity = lay.kind === 'float' ? Math.max(w.full, w.pip) : w.full;
   const stageOpacity = lay.kind === 'float' ? w.cutout : graphics;
   const sub = lay.portrait ? props.subtitle.portrait : props.subtitle;
-  // 上图下人：讲图卡时字幕挪到上下两半的交界处，不压住脸
-  const subBottom = lay.kind === 'split' ? interpolate(w.pip, [0, 1], [sub.bottom, height - lay.band - 50]) : sub.bottom;
+  // 上图下人：讲图卡时字幕稳稳坐在分界线上方留白区，不压蓝线也不压下半屏人脸
+  const subBottom = lay.kind === 'split' ? interpolate(w.pip, [0, 1], [sub.bottom, height - lay.band + 26]) : sub.bottom;
+  const fz = lay.kind === 'float' ? floatZone(L) : null;
+  const live = (s) => f >= s.from * fps - 1 && f < s.to * fps + 1;
+  const behindShots = M.overlays && matte ? shots.filter((s) => s.state === 'full' && s.overlay && s.overlay.type === 'behind' && live(s)) : [];
   const fit = {width: '100%', height: '100%', objectFit: 'cover', objectPosition: layout.full.objectPosition};
   const fitBand = {...fit, objectPosition: layout.band ? layout.band.objectPosition : fit.objectPosition};
-  const live = (s) => f >= s.from * fps - 1 && f < s.to * fps + 1;
   const musicVol = (fr) => {
     const fade = Math.min(1, fr / fps, (durationInFrames - fr) / fps);
     return music.volume * fade * (music.duck + (1 - music.duck) * graphics);
@@ -823,14 +1363,17 @@ export const Film = (props) => {
     <Ctx.Provider value={L}>
       <AbsoluteFill style={{background: look.p.bg}}>
         {!morph && <AbsoluteFill style={{opacity: talkOpacity}}><OffthreadVideo src={staticFile(talk)} style={fit} /></AbsoluteFill>}
-        <AbsoluteFill style={{opacity: stageOpacity}}><Stage /></AbsoluteFill>
+        {/* 有抠像文件时的「背后大字」：压在原片之上、抠像人像之下，头完美挡住大字一截 */}
+        {behindShots.map((s) => <BehindText key={`b${s.from}`} s={s} hasMatte />)}
+        {behindShots.length > 0 && <AbsoluteFill style={{opacity: w.full}}><OffthreadVideo src={staticFile(matte)} transparent muted style={fit} /></AbsoluteFill>}
+        <AbsoluteFill style={{opacity: stageOpacity}}><Stage talk={talk} bgMedia={bgMedia} bgDim={bgDim} /></AbsoluteFill>
         {lay.kind === 'split' && (
           <div style={{position: 'absolute', left: 0, right: 0, top: lay.band, bottom: 0, overflow: 'hidden', opacity: w.pip, borderTop: `6px solid ${look.p.accent}`}}>
             <OffthreadVideo src={staticFile(talk)} muted style={fitBand} />
           </div>
         )}
-        {lay.kind === 'float' && (
-          <div style={{position: 'absolute', left: 40, right: 40, top: lay.zone.top - 20, height: lay.zone.height + 40, borderRadius: 36, opacity: w.pip,
+        {lay.kind === 'float' && fz && (
+          <div style={{position: 'absolute', left: 40, right: 40, top: fz.top - 16, height: fz.height + 32, borderRadius: 34, opacity: w.pip,
             background: `${look.p.bg}F7`, boxShadow: '0 30px 80px rgba(0,0,0,.28)'}} />
         )}
         {/* 原位抠像：位置大小与原片完全一致 */}
@@ -839,7 +1382,7 @@ export const Film = (props) => {
         </AbsoluteFill>
         {shots.filter((s) => s.card && CARDS[s.card.type] && live(s)).map((s) => { const C = CARDS[s.card.type]; return <C key={s.from} s={s} />; })}
         {morph && <Presenter m={w.pip / Math.max(1e-6, w.pip + w.full)} opacity={Math.min(1, w.pip + w.full)} talk={talk} avatar={avatar} />}
-        {M.overlays && shots.filter((s) => s.overlay && live(s)).map((s) => <Overlay key={s.from} s={s} corner={avatar.corner} />)}
+        {M.overlays && shots.filter((s) => s.overlay && live(s)).map((s) => <Overlay key={s.from} s={s} corner={avatar.corner} hasMatte={!!matte} />)}
         {!morph && M.avatar && (lay.kind === 'landscape' || lay.kind === 'pip') && <Avatar opacity={w.pip} talk={talk} avatar={avatar} />}
         {M.subtitles && <Subtitle subs={props.subs} size={sub.size} bottom={subBottom} />}
         {label && (

@@ -230,10 +230,10 @@ export const resolveLayout = (config, measured = {}, look) => {
       if (!cutout.center) cutout.scale = clamp(cutout.width / 1120, 0.55, 1);
     }
   }
-  // 竖屏「人全屏 + 浮卡」：图卡浮在胸前（从 820 像素往下），人拍得太近的话会盖住下半张脸
+  // 竖屏「人全屏 + 浮卡」：浮卡会自动压到下巴下方，但如果拍得太近导致胸口位置不够（下巴低于 1060 像素）还是会挤
   if (face && portrait && config.portraitLayout === 'float') {
     const chin = full.map(face.x, face.y).y + face.h * source.height * full.k * 0.55;
-    if (chin > 840) issues.push({level: 'warn', where: '版式', msg: `竖屏用的是 float（人全屏 + 浮卡），但这条口播人拍得比较近，图卡会盖住下半张脸（下巴在第 ${Math.round(chin)} 像素，图卡从第 820 像素开始）。把 config.js 的 portraitLayout 换成 'split'（上图下人）或 'pip'（小头像）`});
+    if (chin > 1060) issues.push({level: 'warn', where: '版式', msg: `竖屏用的是 float（人全屏 + 浮卡），但这条口播人拍得太近，下巴已经到第 ${Math.round(chin)} 像素，胸口放浮卡空间太挤。把 config.js 的 portraitLayout 换成 'split'（上图下人）或 'pip'（小头像）`});
   }
   return {canvas, portrait, source, face, crop, full, band, cutout, issues};
 };
@@ -376,6 +376,28 @@ export const resolveProject = ({config, shots = [], sentences = [], words = {}, 
         B.statEnd = Math.max(f ?? 46, B.appear + 20);
         last = Math.max(last, B.statEnd);
       }
+      if (c.type === 'compare' && c.left && c.right) {
+        const lItems = (c.left.items || []).map((x) => (x && typeof x === 'object' ? {text: x.text, at: x.at} : {text: String(x)}));
+        const rItems = (c.right.items || []).map((x) => (x && typeof x === 'object' ? {text: x.text, at: x.at} : {text: String(x)}));
+        c.left = {...c.left, items: lItems.map((e) => e.text)};
+        c.right = {...c.right, items: rItems.map((e) => e.text)};
+        const ser = timeSeries([{text: c.left.label, at: c.left.at}, ...lItems, {text: c.right.label, at: c.right.at}, ...rItems], shot, finder, fps, issues, where, '对比项');
+        B.left = ser.frames[0];
+        B.leftItems = ser.frames.slice(1, 1 + lItems.length);
+        B.right = ser.frames[1 + lItems.length];
+        B.rightItems = ser.frames.slice(2 + lItems.length);
+        B.vs = Math.max(B.left + 6, Math.round((B.left + B.right) / 2));
+        B.items = ser.frames;
+        shot.notes.push('对比出现：左→右逐条落位');
+        last = Math.max(last, ser.frames[ser.frames.length - 1] + 12);
+      }
+      if (c.type === 'chart' && Array.isArray(c.data)) {
+        const entries = c.data.map((d) => ({text: d.label || String(d.value), at: d.at}));
+        const ser = timeSeries(entries, shot, finder, fps, issues, where, '数据项');
+        B.items = ser.frames;
+        shot.notes.push('数据出现：' + ser.how.map((h, k) => `${k + 1} ${h}`).join('；'));
+        last = Math.max(last, ser.frames[ser.frames.length - 1] + 16);
+      }
       if (c.pill !== undefined && c.type !== 'pill') {
         const p = c.pill && typeof c.pill === 'object' ? c.pill : {text: String(c.pill)};
         c.pill = p.text;
@@ -420,6 +442,10 @@ export const resolveProject = ({config, shots = [], sentences = [], words = {}, 
       }
       shot.overlay = o;
     }
+    if (s.overlay && s.overlay.type === 'behind') {
+      B.behind = s.overlay.at !== undefined ? (at(s.overlay.at, '背后大字') ?? 4) : 4;
+      last = Math.max(last, B.behind + 14);
+    }
     shot.beats = B;
     shot.done = r2(shot.from + last / fps);
     shot.frames = frames;
@@ -438,8 +464,8 @@ export const resolveProject = ({config, shots = [], sentences = [], words = {}, 
     }
   });
 
-  // 3. 字幕 = 句子
-  const subs = sentences.map((s) => ({from: s.from, to: s.to, text: s.text, id: s.id}));
+  // 3. 字幕 = 句子（顺带挂上逐词时间 WORDS，供 kinetic 逐词高亮字幕使用）
+  const subs = sentences.map((s) => ({from: s.from, to: s.to, text: s.text, id: s.id, words: (words && words[s.id]) || null}));
 
   // 4. 露脸占比：整张脸 / 小窗 / 不见人，以及各自最长连续多久
   const layoutKind = config.orientation === 'portrait' ? (config.portraitLayout || 'split') : 'landscape';

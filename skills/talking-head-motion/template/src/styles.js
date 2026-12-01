@@ -25,6 +25,8 @@ export const MOTIONS = {
   smooth: {name: '平滑上浮（无回弹）', spring: {damping: 200, stiffness: 90}, enter: (p) => `translateY(${(1 - p) * 30}px)`},
   bouncy: {name: '俏皮弹跳（带一点旋转）', spring: {damping: 9, stiffness: 200}, enter: (p) => `translateY(${(1 - p) * 60}px) rotate(${(1 - p) * -6}deg) scale(${0.85 + 0.15 * p})`},
   snap: {name: '利落滑入（从左侧）', spring: {damping: 22, stiffness: 260}, enter: (p) => `translateX(${(1 - p) * -80}px)`},
+  kick: {name: '推镜冲击（Zoom Kick）', spring: {damping: 12, stiffness: 240}, enter: (p) => `scale(${1.18 - 0.18 * p}) translateY(${(1 - p) * -18}px)`},
+  whip: {name: '甩镜切入（Whip Pan）', spring: {damping: 14, stiffness: 280}, enter: (p) => `translateX(${(1 - p) * 180}px) skewX(${(1 - p) * -12}deg) scale(${0.92 + 0.08 * p})`},
 };
 
 // 音效包：同一种动作永远配同一个声音。文件见 tools/fetch-sfx.sh
@@ -35,6 +37,27 @@ export const SFX_PACKS = {
   soft: {name: '柔和温暖', enterGraphics: 'whoosh-short.mp3', cardAppear: 'click-soft.mp3', item: 'click-soft.mp3', highlight: 'sparkle.mp3', payoff: 'chime.mp3', overlay: 'click-soft.mp3'},
   tech: {name: '科技电子', enterGraphics: 'glitch-3.mp3', cardAppear: 'key-press.mp3', item: 'key-press.mp3', highlight: 'click.mp3', payoff: 'notification.mp3', overlay: 'key-press.mp3'},
   none: {name: '不要音效'},
+};
+
+export const BACKGROUNDS = {
+  topo: '流体等高线地形波纹',
+  isometric: '3D 等距立体几何舞台',
+  network: '科技拓扑网络 + HUD 雷达刻度',
+  editorial: '潮流杂志巨字水印 + 半调网点',
+  ambient: '实拍虚化（口播环境光铺底）',
+  perspective: '3D 透视网格 + 流动光束',
+  aurora: '电影级极光流体',
+  studio: '实体纸纹 + 自然窗影光斑',
+  grid: '立体微网格',
+  darkgrid: '深空网格',
+  scan: '终端扫描线',
+  blobs: '柔光漫射',
+  paper: '复古纸张',
+  chalk: '黑板粉笔',
+  lined: '笔记本横线',
+  plain: '极简暗角',
+  darkglow: '深邃聚光',
+  sunset: '落日流霞',
 };
 
 export const CARDS = {
@@ -48,6 +71,7 @@ export const SUBTITLES = {
   shadow: {name: '白字投影'},
   soft: {name: '细字软描边（不挤）'},
   band: {name: '通栏底条（中间深两侧淡）'},
+  kinetic: {name: '逐词高亮（动态弹出）'},
 };
 
 // 内容类型。AI 听完口播后先判断属于哪一类，再出这一类的 3 套风格（可以再加 1 套别的类当对照）。
@@ -62,47 +86,47 @@ export const CATEGORIES = {
 
 // 每套风格：p 是配色。dark=true 表示深色底。
 export const STYLES = {
-  'tech-1': {name: '白底蓝光', category: 'tech', bg: 'grid', font: 'sans', card: 'clean', avatar: 'circle', motion: 'spring', sfx: 'dry', subtitle: 'stroke',
-    p: {bg: '#F3F5F9', line: 'rgba(30,60,120,.06)', glowA: 'rgba(77,140,255,.28)', glowB: 'rgba(80,200,230,.20)', ink: '#14181F', sub: '#5A6475', accent: '#2F6BFF', accent2: '#16B5E8', card: '#FFFFFF', keyword: '#4DB5FF'}},
-  'tech-2': {name: '暗夜霓虹', category: 'tech', bg: 'darkgrid', font: 'qingke', card: 'glass', avatar: 'rounded', motion: 'snap', sfx: 'tech', subtitle: 'stroke',
-    p: {dark: true, bg: '#0B0D17', line: 'rgba(120,140,255,.10)', glowA: 'rgba(140,80,255,.40)', glowB: 'rgba(0,220,255,.30)', ink: '#F2F4FF', sub: '#9AA3C7', accent: '#8B5CFF', accent2: '#00E0FF', card: 'rgba(255,255,255,.06)', keyword: '#00E0FF'}},
-  'tech-3': {name: '终端极客', category: 'tech', bg: 'scan', font: 'sans', card: 'terminal', avatar: 'square', motion: 'snap', sfx: 'tech', subtitle: 'box',
-    p: {dark: true, bg: '#0A0F0C', line: 'rgba(80,255,150,.06)', glowA: 'rgba(40,255,140,.18)', glowB: 'rgba(40,255,140,.10)', ink: '#D9FFE8', sub: '#6FAF8A', accent: '#2BFF88', accent2: '#B6FF3B', card: '#0F1A14', keyword: '#2BFF88'}},
+  'tech-1': {name: '白底蓝光·立体几何', category: 'tech', bg: 'isometric', font: 'sans', card: 'clean', avatar: 'circle', motion: 'spring', sfx: 'dry', subtitle: 'stroke',
+    p: {bg: '#EEF2F8', line: 'rgba(30,60,120,.08)', glowA: 'rgba(56,120,255,.34)', glowB: 'rgba(20,190,235,.26)', ink: '#14181F', sub: '#5A6475', accent: '#2F6BFF', accent2: '#16B5E8', card: '#FFFFFF', keyword: '#4DB5FF'}},
+  'tech-2': {name: '暗夜霓虹·拓扑网络', category: 'tech', bg: 'network', font: 'qingke', card: 'glass', avatar: 'rounded', motion: 'kick', sfx: 'tech', subtitle: 'kinetic',
+    p: {dark: true, bg: '#090B16', line: 'rgba(120,140,255,.14)', glowA: 'rgba(138,76,255,.55)', glowB: 'rgba(0,224,255,.42)', ink: '#F2F4FF', sub: '#9AA3C7', accent: '#8B5CFF', accent2: '#00E0FF', card: 'rgba(20,24,44,.68)', keyword: '#00E0FF'}},
+  'tech-3': {name: '终端极客', category: 'tech', bg: 'perspective', font: 'sans', card: 'terminal', avatar: 'square', motion: 'snap', sfx: 'tech', subtitle: 'box',
+    p: {dark: true, bg: '#070E0A', line: 'rgba(43,255,136,.22)', glowA: 'rgba(40,255,140,.34)', glowB: 'rgba(160,255,60,.20)', ink: '#D9FFE8', sub: '#6FAF8A', accent: '#2BFF88', accent2: '#B6FF3B', card: 'rgba(12,24,18,.82)', keyword: '#2BFF88'}},
 
-  'life-1': {name: '薄荷小清新', category: 'life', bg: 'blobs', font: 'xiaowei', card: 'soft', avatar: 'circle', motion: 'smooth', sfx: 'soft', subtitle: 'shadow',
-    p: {bg: '#F2FAF6', line: 'rgba(0,0,0,0)', glowA: 'rgba(120,220,190,.45)', glowB: 'rgba(255,210,170,.40)', ink: '#24423A', sub: '#6B8A80', accent: '#2FB38A', accent2: '#7FD8BE', card: '#FFFFFF', keyword: '#7FE0C2'}},
-  'life-2': {name: '暖阳胶片', category: 'life', bg: 'paper', font: 'serif', card: 'paper', avatar: 'oval', motion: 'smooth', sfx: 'soft', subtitle: 'shadow',
-    p: {bg: '#F3EADB', line: 'rgba(120,90,60,.10)', glowA: 'rgba(255,190,120,.35)', glowB: 'rgba(230,150,110,.25)', ink: '#3A2A1E', sub: '#8A7260', accent: '#D9693A', accent2: '#E9A15B', card: '#FFFBF3', keyword: '#FFB37A'}},
+  'life-1': {name: '实拍虚化·薄荷', category: 'life', bg: 'ambient', font: 'xiaowei', card: 'soft', avatar: 'circle', motion: 'smooth', sfx: 'soft', subtitle: 'shadow',
+    p: {bg: '#EAF5F0', line: 'rgba(0,0,0,0)', glowA: 'rgba(70,200,165,.42)', glowB: 'rgba(255,195,145,.34)', ink: '#1C3831', sub: '#54736A', accent: '#209E77', accent2: '#6ED4B5', card: 'rgba(255,255,255,.92)', keyword: '#7FE0C2'}},
+  'life-2': {name: '暖阳胶片', category: 'life', bg: 'studio', font: 'serif', card: 'paper', avatar: 'oval', motion: 'smooth', sfx: 'soft', subtitle: 'shadow',
+    p: {bg: '#EFE2CE', line: 'rgba(120,85,50,.12)', glowA: 'rgba(255,175,95,.46)', glowB: 'rgba(225,130,85,.34)', ink: '#3A2A1E', sub: '#7C6452', accent: '#D9693A', accent2: '#E9A15B', card: '#FFFBF3', keyword: '#FFB37A'}},
   'life-3': {name: '手账贴纸', category: 'life', bg: 'dots', font: 'kuaile', card: 'sticker', avatar: 'rounded', motion: 'bouncy', sfx: 'crisp', subtitle: 'box',
-    p: {bg: '#FFF8E6', line: 'rgba(60,40,0,.10)', glowA: 'rgba(255,200,80,.25)', glowB: 'rgba(255,140,170,.20)', ink: '#2A2320', sub: '#7A6A5E', accent: '#FF6B8B', accent2: '#FFC23D', card: '#FFFFFF', keyword: '#FFC23D'}},
+    p: {bg: '#FFF5DC', line: 'rgba(110,70,20,.14)', glowA: 'rgba(255,190,65,.38)', glowB: 'rgba(255,120,155,.28)', ink: '#2A2320', sub: '#7A6A5E', accent: '#FF6B8B', accent2: '#FFC23D', card: '#FFFFFF', keyword: '#FFC23D'}},
 
   'family-1': {name: '奶油童趣', category: 'family', bg: 'blobs', font: 'kuaile', card: 'sticker', avatar: 'oval', motion: 'bouncy', sfx: 'soft', subtitle: 'box',
-    p: {bg: '#FFF3EE', line: 'rgba(0,0,0,0)', glowA: 'rgba(255,170,190,.45)', glowB: 'rgba(170,210,255,.40)', ink: '#4A2E35', sub: '#9A7880', accent: '#FF7FA3', accent2: '#7FB8FF', card: '#FFFFFF', keyword: '#FFB0C8'}},
-  'family-2': {name: '温馨暖橙', category: 'family', bg: 'paper', font: 'xiaowei', card: 'soft', avatar: 'circle', motion: 'smooth', sfx: 'soft', subtitle: 'shadow',
-    p: {bg: '#FFF1E2', line: 'rgba(160,90,30,.08)', glowA: 'rgba(255,170,90,.40)', glowB: 'rgba(255,220,150,.40)', ink: '#4A2A12', sub: '#9A6A45', accent: '#F07F2E', accent2: '#FFB547', card: '#FFFFFF', keyword: '#FFB547'}},
-  'family-3': {name: '森林绿意', category: 'family', bg: 'blobs', font: 'sans', card: 'soft', avatar: 'rounded', motion: 'spring', sfx: 'soft', subtitle: 'stroke',
-    p: {bg: '#EEF3EA', line: 'rgba(0,0,0,0)', glowA: 'rgba(140,190,120,.40)', glowB: 'rgba(230,220,160,.40)', ink: '#22331F', sub: '#6A7E62', accent: '#4F8A3A', accent2: '#A3C46A', card: '#FFFFFF', keyword: '#B8E08A'}},
+    p: {bg: '#FFEDE6', line: 'rgba(0,0,0,0)', glowA: 'rgba(255,145,175,.48)', glowB: 'rgba(140,195,255,.42)', ink: '#4A2E35', sub: '#9A7880', accent: '#FF7FA3', accent2: '#7FB8FF', card: '#FFFFFF', keyword: '#FFB0C8'}},
+  'family-2': {name: '实拍虚化·暖橙', category: 'family', bg: 'ambient', font: 'xiaowei', card: 'soft', avatar: 'circle', motion: 'smooth', sfx: 'soft', subtitle: 'shadow',
+    p: {bg: '#FFF1E2', line: 'rgba(160,90,30,.08)', glowA: 'rgba(255,160,70,.42)', glowB: 'rgba(255,210,130,.36)', ink: '#4A2A12', sub: '#8A5B36', accent: '#E87320', accent2: '#FFB547', card: 'rgba(255,255,255,.92)', keyword: '#FFB547'}},
+  'family-3': {name: '森林绿意', category: 'family', bg: 'studio', font: 'sans', card: 'soft', avatar: 'rounded', motion: 'spring', sfx: 'soft', subtitle: 'stroke',
+    p: {bg: '#E4EDE0', line: 'rgba(50,90,45,.08)', glowA: 'rgba(115,180,95,.42)', glowB: 'rgba(220,205,130,.36)', ink: '#22331F', sub: '#5B7053', accent: '#4F8A3A', accent2: '#A3C46A', card: '#FFFFFF', keyword: '#B8E08A'}},
 
-  'knowledge-1': {name: '白底杂志', category: 'knowledge', bg: 'plain', font: 'serif', card: 'editorial', avatar: 'square', motion: 'smooth', sfx: 'dry', subtitle: 'stroke',
-    p: {bg: '#F4F3EF', line: 'rgba(0,0,0,.05)', glowA: 'rgba(0,0,0,0)', glowB: 'rgba(0,0,0,0)', ink: '#111111', sub: '#666666', accent: '#E8432D', accent2: '#111111', card: '#FFFFFF', keyword: '#FF7A66'}},
+  'knowledge-1': {name: '潮流杂志', category: 'knowledge', bg: 'editorial', font: 'serif', card: 'editorial', avatar: 'square', motion: 'smooth', sfx: 'dry', subtitle: 'stroke',
+    p: {bg: '#EFECE5', line: 'rgba(0,0,0,.07)', glowA: 'rgba(232,67,45,.16)', glowB: 'rgba(180,165,140,.28)', ink: '#111111', sub: '#5F5B54', accent: '#E8432D', accent2: '#111111', card: '#FFFFFF', keyword: '#FF7A66'}},
   'knowledge-2': {name: '黑板粉笔', category: 'knowledge', bg: 'chalk', font: 'brush', card: 'chalk', avatar: 'circle', motion: 'smooth', sfx: 'soft', subtitle: 'shadow',
-    p: {dark: true, bg: '#1F3A30', line: 'rgba(255,255,255,.04)', glowA: 'rgba(255,255,255,.06)', glowB: 'rgba(255,255,255,.04)', ink: '#F4F1E6', sub: '#B9C4B6', accent: '#FFD866', accent2: '#8FD3FF', card: 'rgba(255,255,255,.04)', keyword: '#FFD866'}},
+    p: {dark: true, bg: '#183228', line: 'rgba(255,255,255,.06)', glowA: 'rgba(255,216,102,.18)', glowB: 'rgba(90,190,150,.18)', ink: '#F4F1E6', sub: '#B9C4B6', accent: '#FFD866', accent2: '#8FD3FF', card: 'rgba(255,255,255,.05)', keyword: '#FFD866'}},
   'knowledge-3': {name: '学霸笔记', category: 'knowledge', bg: 'lined', font: 'sans', card: 'note', avatar: 'rounded', motion: 'spring', sfx: 'dry', subtitle: 'stroke',
-    p: {bg: '#FBFAF5', line: 'rgba(60,110,200,.12)', glowA: 'rgba(0,0,0,0)', glowB: 'rgba(0,0,0,0)', ink: '#1C2333', sub: '#6A7385', accent: '#3366FF', accent2: '#FFB020', card: '#FFFFFF', keyword: '#FFD24D'}},
+    p: {bg: '#F8F6EE', line: 'rgba(60,110,200,.14)', glowA: 'rgba(51,102,255,.16)', glowB: 'rgba(255,176,32,.18)', ink: '#1C2333', sub: '#6A7385', accent: '#3366FF', accent2: '#FFB020', card: '#FFFFFF', keyword: '#FFD24D'}},
 
-  'business-1': {name: '深海金', category: 'business', bg: 'darkglow', font: 'serif', card: 'glass', avatar: 'circle', motion: 'smooth', sfx: 'crisp', subtitle: 'stroke',
-    p: {dark: true, bg: '#0B1526', line: 'rgba(212,175,95,.06)', glowA: 'rgba(212,175,95,.22)', glowB: 'rgba(60,110,200,.30)', ink: '#F5F0E4', sub: '#A9B2C3', accent: '#D4AF5F', accent2: '#F2D58C', card: 'rgba(255,255,255,.05)', keyword: '#F2D58C'}},
-  'business-2': {name: '商务极简', category: 'business', bg: 'plain', font: 'sans', card: 'editorial', avatar: 'rounded', motion: 'snap', sfx: 'dry', subtitle: 'box',
-    p: {bg: '#FFFFFF', line: 'rgba(0,0,0,.04)', glowA: 'rgba(0,0,0,0)', glowB: 'rgba(0,0,0,0)', ink: '#0A0A0A', sub: '#6B6B6B', accent: '#0A0A0A', accent2: '#2E6BFF', card: '#F5F5F5', keyword: '#FFD400'}},
-  'business-3': {name: '行情红绿', category: 'business', bg: 'darkgrid', font: 'sans', card: 'terminal', avatar: 'circle', motion: 'spring', sfx: 'tech', subtitle: 'stroke',
-    p: {dark: true, bg: '#111317', line: 'rgba(255,255,255,.05)', glowA: 'rgba(255,70,70,.18)', glowB: 'rgba(30,200,120,.18)', ink: '#F1F3F6', sub: '#8C93A0', accent: '#FF4D4F', accent2: '#1FCB7A', card: '#191C22', keyword: '#FF6B6B'}},
+  'business-1': {name: '深海流金·等高线', category: 'business', bg: 'topo', font: 'serif', card: 'glass', avatar: 'circle', motion: 'smooth', sfx: 'crisp', subtitle: 'stroke',
+    p: {dark: true, bg: '#081120', line: 'rgba(212,175,95,.10)', glowA: 'rgba(212,175,95,.38)', glowB: 'rgba(42,100,210,.42)', ink: '#F5F0E4', sub: '#A9B2C3', accent: '#D4AF5F', accent2: '#F2D58C', card: 'rgba(16,28,50,.72)', keyword: '#F2D58C'}},
+  'business-2': {name: '商务极简', category: 'business', bg: 'ambient', font: 'sans', card: 'editorial', avatar: 'rounded', motion: 'snap', sfx: 'dry', subtitle: 'box',
+    p: {dark: true, bg: '#0F1117', line: 'rgba(255,255,255,.06)', glowA: 'rgba(46,107,255,.32)', glowB: 'rgba(255,212,0,.18)', ink: '#F4F6FA', sub: '#9BA3B4', accent: '#3B7BFF', accent2: '#FFD400', card: 'rgba(20,24,34,.82)', keyword: '#FFD400'}},
+  'business-3': {name: '行情红绿', category: 'business', bg: 'perspective', font: 'sans', card: 'terminal', avatar: 'circle', motion: 'whip', sfx: 'tech', subtitle: 'kinetic',
+    p: {dark: true, bg: '#0C0E13', line: 'rgba(255,77,79,.22)', glowA: 'rgba(255,70,70,.36)', glowB: 'rgba(30,200,120,.34)', ink: '#F1F3F6', sub: '#8C93A0', accent: '#FF4D4F', accent2: '#1FCB7A', card: 'rgba(20,24,32,.84)', keyword: '#FF6B6B'}},
 
-  'travel-1': {name: '落日橘', category: 'travel', bg: 'sunset', font: 'xiaowei', card: 'glass', avatar: 'circle', motion: 'smooth', sfx: 'soft', subtitle: 'shadow',
-    p: {dark: true, bg: '#2A1430', line: 'rgba(255,255,255,0)', glowA: 'rgba(255,140,60,.55)', glowB: 'rgba(255,80,120,.40)', ink: '#FFF4EA', sub: '#F2C9B0', accent: '#FF9A3C', accent2: '#FF5E7E', card: 'rgba(255,255,255,.10)', keyword: '#FFC27A'}},
+  'travel-1': {name: '落日极光', category: 'travel', bg: 'aurora', font: 'xiaowei', card: 'glass', avatar: 'circle', motion: 'smooth', sfx: 'soft', subtitle: 'shadow',
+    p: {dark: true, bg: '#1F0F26', line: 'rgba(255,255,255,0)', glowA: 'rgba(255,130,55,.60)', glowB: 'rgba(255,70,125,.48)', ink: '#FFF4EA', sub: '#F2C9B0', accent: '#FF9A3C', accent2: '#FF5E7E', card: 'rgba(42,20,46,.58)', keyword: '#FFC27A'}},
   'travel-2': {name: '海岸蓝', category: 'travel', bg: 'blobs', font: 'sans', card: 'soft', avatar: 'rounded', motion: 'spring', sfx: 'crisp', subtitle: 'shadow',
-    p: {bg: '#EEF7FA', line: 'rgba(0,0,0,0)', glowA: 'rgba(90,190,230,.45)', glowB: 'rgba(255,230,170,.40)', ink: '#123040', sub: '#5D7F8E', accent: '#1E9BD7', accent2: '#5FD0C5', card: '#FFFFFF', keyword: '#8FE3FF'}},
-  'travel-3': {name: '山野墨绿', category: 'travel', bg: 'paper', font: 'brush', card: 'paper', avatar: 'oval', motion: 'smooth', sfx: 'soft', subtitle: 'stroke',
-    p: {bg: '#E9E6DA', line: 'rgba(40,60,40,.08)', glowA: 'rgba(80,120,80,.25)', glowB: 'rgba(200,170,110,.25)', ink: '#1F2B20', sub: '#5E6B5A', accent: '#2F5D3A', accent2: '#C08A3E', card: '#F8F6EE', keyword: '#E8C27A'}},
+    p: {bg: '#E3F2F8', line: 'rgba(0,0,0,0)', glowA: 'rgba(55,175,230,.48)', glowB: 'rgba(255,215,135,.44)', ink: '#123040', sub: '#5D7F8E', accent: '#1E9BD7', accent2: '#5FD0C5', card: '#FFFFFF', keyword: '#8FE3FF'}},
+  'travel-3': {name: '山野墨绿', category: 'travel', bg: 'studio', font: 'brush', card: 'paper', avatar: 'oval', motion: 'smooth', sfx: 'soft', subtitle: 'stroke',
+    p: {bg: '#E3DFD0', line: 'rgba(40,60,40,.10)', glowA: 'rgba(70,120,70,.32)', glowB: 'rgba(195,155,90,.36)', ink: '#1F2B20', sub: '#5E6B5A', accent: '#2F5D3A', accent2: '#C08A3E', card: '#F8F6EE', keyword: '#E8C27A'}},
 };
 
 // 把 config.style 解析成一套完整的样子。
