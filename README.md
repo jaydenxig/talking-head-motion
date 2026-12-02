@@ -15,7 +15,9 @@
 
 > v0.7 视觉与场景大升级：新增 **4 套高密度动态图形背景**（3D 等距立体几何 `isometric`、科技拓扑网络+雷达 HUD `network`、流体等高线地形 `topo`、潮流杂志巨字水印 `editorial`）、**电影级实体空间底图支持（`bgMedia`）**，以及 **左右对比 PK 卡（`compare`）、柱状/折线数据图卡（`chart`）、背后大字（`behind`）、推镜/甩镜冲击运镜（`kick` / `whip`）与逐词高亮动态字幕（`kinetic`）**，并加入 `npm run quick` 极速出片模式。
 
-![高密度动态背景与商业场景卡](docs/rich-backgrounds.jpg)
+![高密度动态背景与商业场景卡（横屏 16:9）](docs/rich-backgrounds.jpg)
+
+![高密度动态背景与商业场景卡（竖屏 9:16）](docs/rich-backgrounds-portrait.jpg)
 
 ## 它解决什么问题
 

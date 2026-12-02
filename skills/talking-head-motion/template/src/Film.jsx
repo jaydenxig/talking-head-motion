@@ -230,27 +230,29 @@ const Stage = ({talk, bgMedia, bgDim = 0.48}) => {
             return <line key={k} x1={x1} y1={y1} x2={x2} y2={y2} stroke={p.accent2} strokeWidth={k % 3 === 0 ? 3 : 1.2} />;
           })}
         </svg>
-        {/* 节点连线与沿线流动的光脉冲 */}
-        <svg viewBox="0 0 100 100" preserveAspectRatio="none" style={{position: 'absolute', inset: 0, width: '100%', height: '100%'}}>
+        {/* 节点连线与沿线流动的光脉冲（按画布横竖比匹配 viewBox，避免节点被拉伸成椭圆） */}
+        <svg viewBox={portrait ? '0 0 100 178' : '0 0 178 100'} style={{position: 'absolute', inset: 0, width: '100%', height: '100%'}}>
           {NET_EDGES.map(([a, b], idx) => {
+            const sx = portrait ? 1 : 1.78, sy = portrait ? 1.78 : 1;
             const na = NET_NODES[a], nb = NET_NODES[b];
-            const ax = na[0] + Math.sin(f / 45 + a) * 1.1, ay = na[1] + Math.cos(f / 50 + a) * 1.1;
-            const bx = nb[0] + Math.sin(f / 45 + b) * 1.1, by = nb[1] + Math.cos(f / 50 + b) * 1.1;
+            const ax = (na[0] + Math.sin(f / 45 + a) * 1.1) * sx, ay = (na[1] + Math.cos(f / 50 + a) * 1.1) * sy;
+            const bx = (nb[0] + Math.sin(f / 45 + b) * 1.1) * sx, by = (nb[1] + Math.cos(f / 50 + b) * 1.1) * sy;
             const pt = (pulseT + idx * 0.13) % 1;
             const px = ax + (bx - ax) * pt, py = ay + (by - ay) * pt;
             return (
               <g key={idx}>
-                <line x1={ax} y1={ay} x2={bx} y2={by} stroke={lineCol} strokeWidth="0.22" />
-                {idx % 2 === 0 && <circle cx={px} cy={py} r="0.52" fill={p.accent2} opacity="0.92" />}
+                <line x1={ax} y1={ay} x2={bx} y2={by} stroke={lineCol} strokeWidth="0.28" />
+                {idx % 2 === 0 && <circle cx={px} cy={py} r="0.62" fill={p.accent2} opacity="0.92" />}
               </g>
             );
           })}
           {NET_NODES.map(([nx, ny], i) => {
-            const x = nx + Math.sin(f / 45 + i) * 1.1, y = ny + Math.cos(f / 50 + i) * 1.1;
+            const sx = portrait ? 1 : 1.78, sy = portrait ? 1.78 : 1;
+            const x = (nx + Math.sin(f / 45 + i) * 1.1) * sx, y = (ny + Math.cos(f / 50 + i) * 1.1) * sy;
             return (
               <g key={i}>
-                <circle cx={x} cy={y} r="1.25" fill={p.accent} opacity="0.22" />
-                <circle cx={x} cy={y} r="0.48" fill={i % 3 === 0 ? p.accent2 : p.accent} opacity="0.9" />
+                <circle cx={x} cy={y} r="1.45" fill={p.accent} opacity="0.22" />
+                <circle cx={x} cy={y} r="0.56" fill={i % 3 === 0 ? p.accent2 : p.accent} opacity="0.9" />
               </g>
             );
           })}
