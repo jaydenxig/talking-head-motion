@@ -29,7 +29,7 @@ export const MOTIONS = {
   whip: {name: '甩镜切入（Whip Pan）', spring: {damping: 14, stiffness: 280}, enter: (p) => `translateX(${(1 - p) * 180}px) skewX(${(1 - p) * -12}deg) scale(${0.92 + 0.08 * p})`},
 };
 
-// 音效包：同一种动作永远配同一个声音。文件见 tools/fetch-sfx.sh
+// 音效包：同一种动作永远配同一个声音。文件见 tools/fetch-sfx.mjs
 // tail：每个音效最多放多久（秒），后面淡出截掉。口播底下的音效要短、要干——拖着回音的「叮——」会盖在下一句话上。
 export const SFX_PACKS = {
   dry: {name: '干脆利落', tail: 0.45, enterGraphics: 'whoosh-short.mp3', cardAppear: 'key-press.mp3', item: 'click-soft.mp3', highlight: 'click.mp3', payoff: 'pop.mp3', overlay: 'click-soft.mp3'},

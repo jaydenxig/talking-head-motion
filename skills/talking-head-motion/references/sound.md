@@ -22,7 +22,7 @@
 
 ## 音效来源
 模板默认用 HyperFrames 自带的 21 个 Pixabay 真实录音（Pixabay Content License，可商用、无需署名）。
-本仓库**不转存**这些文件，运行 `template/tools/fetch-sfx.sh` 从 HyperFrames 的 npm 包里取。
+本仓库**不转存**这些文件，运行 `npm run sfx`（`template/tools/fetch-sfx.mjs`）从 HyperFrames 的 npm 包里取，「一键安装」会自动跑。
 也可以自己去 https://pixabay.com/sound-effects/ 或 https://freesound.org （看清每条的许可）下载，同名放进 `public/sfx/`。
 
 ## 人声

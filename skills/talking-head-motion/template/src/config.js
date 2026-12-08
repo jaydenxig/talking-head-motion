@@ -5,10 +5,10 @@ export const CONFIG = {
   // 画面方向：'landscape' 横屏 1920×1080，'portrait' 竖屏 1080×1920
   orientation: 'landscape',
   // 竖屏版式（只在竖屏时有用）：
+  //   pip    小头像 + 满屏图卡（默认）：和横屏一样，人缩成角落的小圆头像，卡片最大最清楚
   //   split  上图下人：讲图卡时上半屏放卡片，下半屏放人
-  //   float  人全屏 + 浮卡：人一直全屏，卡片浮在胸前
-  //   pip    小头像 + 满屏图卡：和横屏一样，人缩成角落小窗
-  portraitLayout: 'split',
+  //   float  人全屏 + 浮卡：人一直全屏，讲图卡时卡片浮在脸的位置（观众视线在那），会挡住脸
+  portraitLayout: 'pip',
 
   // 从原始素材剪出口播（npm run raw → 挑句子 → npm run cut）。口播已经剪好了就不用管这一段，直接放到 public/。
   cut: {

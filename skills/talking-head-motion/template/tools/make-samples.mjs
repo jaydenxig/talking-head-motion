@@ -7,6 +7,7 @@
 //   --portrait 出竖屏（1080×1920）；--layouts 竖屏版式，可选 split 上图下人 / float 人全屏 + 浮卡 / pip 小头像 + 满屏图卡
 //   --parts-only 只出零件对照表；可选：--no-teaser 不出小动图；--no-label 不加顶部风格标签；--off subtitles,sfx 关掉没勾选的模块；--out out/samples
 // 环境变量 REMOTION_BROWSER 可以指定 Chrome 路径（无头服务器上用 chrome-headless-shell）。
+import './env.mjs';  // 找得到「一键安装」装进 .runtime/ 的 ffmpeg
 import {bundle} from '@remotion/bundler';
 import {renderMedia, renderStill, selectComposition} from '@remotion/renderer';
 import {execFileSync} from 'node:child_process';
@@ -31,7 +32,7 @@ const modules = Object.fromEntries(off.map((k) => [k, false]));
 const out = path.resolve(root, arg('out', 'out/samples'));
 const orientation = has('portrait') ? 'portrait' : 'landscape';
 const LAYOUTS = {split: '上图下人', float: '人全屏 + 浮卡', pip: '小头像 + 满屏图卡'};
-const layouts = orientation === 'portrait' ? (arg('layouts') || 'split').split(',') : [null];
+const layouts = orientation === 'portrait' ? (arg('layouts') || 'pip').split(',') : [null];
 // 每个候选 = 一套风格 × 一种版式
 const variants = ids.flatMap((id) => layouts.map((layout) => ({id, layout})));
 mkdirSync(out, {recursive: true});

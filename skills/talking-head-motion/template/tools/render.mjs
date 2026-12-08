@@ -2,6 +2,7 @@
 // 开了音效就一次出两版：out/talk.mp4（有音效）和 out/talk_无音效.mp4——画面只渲染一遍，无音效版只是换一条声音。
 // 用法：node tools/render.mjs        # npm run render
 // 环境变量 REMOTION_BROWSER 可以指定 Chrome 路径。
+import './env.mjs';  // 找得到「一键安装」装进 .runtime/ 的 ffmpeg
 import {execFileSync, spawnSync} from 'node:child_process';
 import {mkdirSync, rmSync} from 'node:fs';
 import path from 'node:path';
@@ -18,7 +19,7 @@ if (errors.length) {
 if (warns.length) console.log(`检查器还有 ${warns.length} 条提醒（npm run check 能看到），继续渲染。`);
 mkdirSync(path.join(root, 'out'), {recursive: true});
 const browser = process.env.REMOTION_BROWSER ? [`--browser-executable=${process.env.REMOTION_BROWSER}`] : [];
-const remotion = (args) => { const r = spawnSync('npx', ['remotion', 'render', 'src/index.js', 'Talk', ...args, ...browser], {cwd: root, stdio: 'inherit'}); if (r.status !== 0) process.exit(r.status ?? 1); };
+const remotion = (args) => { const r = spawnSync(process.execPath, [path.join(root, 'node_modules/@remotion/cli/remotion-cli.js'), 'render', 'src/index.js', 'Talk', ...args, ...browser], {cwd: root, stdio: 'inherit'}); if (r.status !== 0) process.exit(r.status ?? 1); };
 const full = path.join(root, 'out/talk.mp4');
 remotion([full]);
 console.log(`\n成片：${full}`);

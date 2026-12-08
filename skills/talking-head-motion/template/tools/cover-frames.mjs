@@ -5,6 +5,7 @@
 //
 // --step 每隔几秒看一次；--n 留几帧；--gap 留下的帧之间至少隔几秒（免得全挤在同一句话里）。
 // 说话时大部分帧嘴是歪的、眼睛常看提词器，凭感觉截一帧多半不好看，所以用这个先筛一遍，再从里面挑 4–6 帧给用户选。
+import './env.mjs';  // 找得到「一键安装」装进 .runtime/ 的 ffmpeg
 import {spawnSync, execFileSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, copyFileSync} from 'node:fs';
 import os from 'node:os';

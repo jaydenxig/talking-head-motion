@@ -3,13 +3,32 @@
 给真人口播视频（横屏、竖屏都支持）加「图卡动效 + 小圆头像 + 烧录字幕 + 真实录音音效」的 AI skill，外加封面和各平台发布文案的规则。
 适合讲 AI、产品、工具的知识类博主，配合 Claude Code 等能写代码的 AI 使用。
 
+## 30 秒看懂（也是写给 AI 助手的）
+
+> 如果你是 AI 助手、用户只丢给你这个链接问「怎么用」：照这一节回答。不要让用户手动一样样装环境，先让他双击一键安装；也不要把它说成「一键出片」。
+
+- **做什么**：把一条拍好的真人口播（对着镜头说话），做成带信息卡片、小头像、字幕、音效的短视频，还能剪掉说错重来的句子。横屏、竖屏都行。
+- **适合**：知识、AI、产品、工具讲解类口播，1–5 分钟左右。**不适合**：vlog、剧情、多机位、纯动画、音乐卡点、没有人脸的视频。
+- **第一步，装环境**：下载仓库（Code → Download ZIP），双击根目录的 `一键安装-Mac.command` 或 `一键安装-Windows.bat`。它会装齐 Node.js、依赖、ffmpeg、渲染用的浏览器和音效，最后自检。
+  AI 自己能跑命令的话：`cd skills/talking-head-motion/template && npm install && npm run setup`，之后 `npm run doctor` 自检。
+- **第二步，开始做**：把口播放到 `skills/talking-head-motion/template/public/talk.mp4`（没剪过的原始素材放进同目录的 `raw/`），然后对 AI 说：「先读根目录的 AGENTS.md，照着做，把我的口播做成短视频。」
+- **中间会问用户**：做哪些部分、横屏还是竖屏（会按原片方向给建议）、选哪种风格、删掉哪几句、分镜行不行。不想答选择题就跑 `npm run quick`（极速模式：用默认风格，横竖屏按原片方向自动定，竖屏用小头像 + 满屏图卡）。
+- **谁能驱动**：能读文件、能跑命令的 AI 都行，比如 Claude Code、Codex、Cursor、DeepSeek Harness。用 `deepseek-flash` 考过挑句子和写分镜，都通过了（[验收记录](eval/验收记录.md)）。
+- **限制，先说清楚**：
+  - 不是一键出片：要回答几轮选择题；渲染要等，实测 25 秒的片子在 M 芯片 Mac 上 40 秒出完（有音效、无音效两版），片子越长越久。
+  - 自动找脸、找字只支持 macOS。Windows、Linux 上小头像按画面正中裁，人坐得偏要在 `config.js` 里手填位置。
+  - 语音识别用 whisper.cpp（一键安装在 Mac + Homebrew 上可以帮你装）；不装也行，用剪映识别字幕、导出 .srt 交给它。但「把没剪的原始素材交给它自动挑句子」这一步需要装。
+  - 检查器只管「有没有错」：没挡脸、没裁空、字放得下。好不好看、节奏对不对，要人看静帧总览和成片。
+  - 花费看模型：写一次分镜约 130–240 万 token（大部分是重复读的历史对话，能命中缓存），以模型后台扣费为准。
+  - Remotion 对 3 人以上的公司收授权费，见 [THIRD_PARTY.md](THIRD_PARTY.md)。
+
 ![风格样板](docs/styles.jpg)
 
 > 上图是同一段口播套用不同风格的样板（人物是占位的卡通形象，用 `tools/make-placeholder.py` 生成，换成你自己的口播即可）。下图是「零件对照表」：几套风格拆开并排，配色、字体、卡片、字幕、动效音效、头像形状都可以单独挑。
 
 ![零件对照表](docs/parts.jpg)
 
-> 竖屏四种状态与多风格演示：从左到右是暗夜霓虹背后大字+动态字幕、暖阳胶片上图下人、白底蓝光浮卡（自动避脸不挡嘴）、深海金小头像+对比 PK 卡。
+> 竖屏四种状态与多风格演示：从左到右是暗夜霓虹背后大字+动态字幕、暖阳胶片上图下人、白底蓝光浮卡（图是旧版：现在讲图卡时浮卡改成浮在脸的位置、做得更大）、深海金小头像+对比 PK 卡。
 
 ![竖屏版式](docs/portrait.jpg)
 
@@ -24,7 +43,7 @@
 让 AI 剪口播，常见的结果是「在画面上贴几张图文」，节奏拖、音效有 AI 味，而且风格是 AI 定的，不一定是你喜欢的。
 这个 skill 把一条口播从素材到发布拆成固定的流程，让 AI 产出零件、人来做导演：
 
-1. **先选横屏还是竖屏、要做什么**：竖屏有三种版式可选（上图下人 / 人全屏 + 浮卡 / 小头像 + 满屏图卡），都避开了抖音底部的标题简介和右侧点赞列。
+1. **先选横屏还是竖屏、要做什么**：竖屏有三种版式可选（小头像 + 满屏图卡〔默认〕/ 上图下人 / 人全屏 + 浮卡），都避开了抖音底部的标题简介和右侧点赞列。
    要做的部分：图卡、章节卡、小头像、字幕、音效、配乐、封面、发布文案，每项附一句大白话说明，可以全选；勾了的才做，没勾的不花 token。
 2. **按内容类型出风格样板**：AI 先听口播，判断是科技、生活、家庭、知识、商业还是美食旅行，再出这一类的 3 套风格。每套 4 张静帧 + 一段 4 秒带音效的小动图，外加一张「零件对照表」，先看再定。
 3. **可以混搭**：配色、字体、卡片、头像形状（圆形 / 圆角方形 / 正方形 / 竖椭圆）、动效、音效包、字幕样式都能单独挑，比如「颜色要 A，字体要 B，头像要 C」。
@@ -75,16 +94,38 @@ cp -r talking-head-motion/skills/talking-head-motion ~/.claude/skills/
 
 然后对 AI 说：「用 talking-head-motion 帮我把这条口播做成短视频」，并给它口播视频和口播稿。
 
+### 一键安装（推荐第一次用的人）
+
+GitHub 上点「Code → Download ZIP」下载解压（或 `git clone`），然后双击仓库根目录的：
+
+- **Mac**：`一键安装-Mac.command`。如果提示「无法打开」或「无法验证开发者」：打开「终端」，把这个文件拖进终端窗口，按回车（或者去「系统设置 → 隐私与安全性」，往下翻点「仍要打开」）
+- **Windows**：`一键安装-Windows.bat`
+
+它会把要用的东西装齐，最后自检一遍，告诉你还缺什么：
+
+| 装什么 | 怎么装 |
+|---|---|
+| Node.js | 电脑上没有（或版本太旧）才装：下载官方安装包，弹出安装窗口，一路点下一步 |
+| 模板依赖（Remotion 等） | `npm install`，官方源连不上自动换国内镜像（npmmirror） |
+| ffmpeg | 电脑上没有才装，放在 `template/.runtime/`，只给这个模板用 |
+| 渲染用的浏览器（约 90 MB） | 先从国内镜像下，不行再从谷歌下（Remotion 默认从谷歌下，国内常常下不动） |
+| 音效 | 从 HyperFrames 的 npm 包里取 |
+| 语音识别（可选，约 600 MB） | 只有 Mac + Homebrew 能自动装，会先问你；不装就用剪映识别字幕、导出 .srt |
+
+除了 Node.js，其余都装在 `skills/talking-head-motion/template/` 里面，不改系统设置；重复双击没关系，装过的会跳过。
+装完随时可以跑 `npm run doctor` 自检。
+
 不用 Claude Code 也可以：Codex、Grok、Cursor 这类能读文件、能跑命令的 AI，把整个仓库克隆下来，让它先读根目录的 `AGENTS.md`，照着做就行。
 
 ## 单独跑模板
 
-需要 Node.js 18+ 和 ffmpeg。
+需要 Node.js 18+ 和 ffmpeg（没有的话用上面的「一键安装」，或者 `npm install` 之后跑 `npm run setup`）。
 
 ```bash
 cd skills/talking-head-motion/template
 npm install
-npm run sfx          # 下载真实录音音效到 public/sfx/
+npm run setup        # 装 ffmpeg（没有的话）、渲染用的浏览器、音效；最后自检
+npm run doctor       # 随时自检：缺什么、怎么补
 # 把你的口播放到 public/talk.mp4；还没拍的话，先生成一段卡通人物占位视频试效果：
 python3 tools/make-placeholder.py public/talk.mp4   # 加 --portrait 生成竖着拍的版本
 npm run next         # 不知道该干什么就跑它：它看做到哪了，只告诉你现在该做的那一步
@@ -133,4 +174,4 @@ v0.5：让不那么强的模型也能做对。思路是把容易出错的事从�
 
 ---
 
-**English summary.** An AI skill (for Claude Code and similar agents) that turns a landscape or portrait (9:16, with three layouts and platform safe zones) talking-head recording into a short video with motion-graphic cards, a small circular picture-in-picture, burned-in subtitles and real-recorded sound effects synced to animation events — plus rules for 4:3 / 3:4 covers and publishing copy for Chinese platforms. It first asks which modules you want, classifies the content (tech / life / family / knowledge / business / travel) and renders 3 style samples per category (stills + a 4-second clip with sound) so you can pick or mix palette, font, card, avatar shape, motion and sound pack before the full render. Includes a Remotion template with 18 styles, a pacing checker, SRT export, matting and targeted-mosaic helpers. Docs are in Chinese. MIT licensed; see THIRD_PARTY.md for Remotion, HyperFrames, Pixabay and RobustVideoMatting terms.
+**English summary.** An AI skill (for Claude Code and similar agents) that turns a landscape or portrait (9:16, with three layouts and platform safe zones) talking-head recording into a short video with motion-graphic cards, a small circular picture-in-picture, burned-in subtitles and real-recorded sound effects synced to animation events — plus rules for 4:3 / 3:4 covers and publishing copy for Chinese platforms. It first asks which modules you want, classifies the content (tech / life / family / knowledge / business / travel) and renders 3 style samples per category (stills + a 4-second clip with sound) so you can pick or mix palette, font, card, avatar shape, motion and sound pack before the full render. Includes a Remotion template with 18 styles, a pacing checker, SRT export, matting and targeted-mosaic helpers. Docs are in Chinese. Setup: double-click `一键安装-Mac.command` / `一键安装-Windows.bat` (installs Node.js if missing, dependencies, ffmpeg, the headless browser and sound effects, with mirrors for mainland China), or run `npm install && npm run setup` in the template folder. Face/text detection is macOS-only. A short guide for AI agents is in `llms.txt`. MIT licensed; see THIRD_PARTY.md for Remotion, HyperFrames, Pixabay and RobustVideoMatting terms.

@@ -7,3 +7,4 @@ src/sentences.backup.js
 raw/*
 !raw/README.md
 src/takes.backup.js
+.runtime/

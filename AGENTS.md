@@ -4,7 +4,8 @@
 你是哪一家的模型都可以用。照下面做：
 
 1. 先完整读一遍 `skills/talking-head-motion/SKILL.md`（主流程，不长）。
-2. 进 `skills/talking-head-motion/template/`，跑 `npm install`，然后跑 **`npm run next`**。
+2. 进 `skills/talking-head-motion/template/`，跑 **`npm run next`**。
+   第一步它会检查环境。没装齐的话，最省事是让用户双击仓库根目录的「一键安装-Mac.command」或「一键安装-Windows.bat」；你自己装就跑 `npm install` → `npm run setup`（装 ffmpeg、渲染用的浏览器、音效）→ `npm run doctor`（看还缺什么）。
    它会检查这期做到哪了，只告诉你现在该做的那一件事。照它说的做，做完再跑一次。**拿不准下一步就跑它，不要自己猜。**
 3. 它提到某份规则（`references/xxx.md`）时，再去读那一份；第一次写分镜之前读 `references/example.md`，那是一份完整范例。
 

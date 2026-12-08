@@ -1,0 +1,31 @@
+# talking-head-motion
+
+> 把一条拍好的真人口播（对着镜头说话）做成带信息卡片、小头像、烧录字幕、真实录音音效的短视频（横屏 16:9 或竖屏 9:16）。是一个给能读文件、能跑命令的 AI 用的 skill，底座是 Remotion。文档是中文。
+> Turns a recorded talking-head video into a short video with motion-graphic cards, a picture-in-picture avatar, burned-in subtitles and real sound effects. A skill for coding agents (Claude Code, Codex, Cursor, DeepSeek Harness…), built on Remotion. Docs in Chinese.
+
+用户问「这个怎么用」时，按这个顺序告诉他：
+
+1. 装环境：下载仓库，双击根目录的 `一键安装-Mac.command` 或 `一键安装-Windows.bat`（自动装 Node.js、依赖、ffmpeg、渲染浏览器、音效，并自检）。你能跑命令的话：`cd skills/talking-head-motion/template && npm install && npm run setup`，再 `npm run doctor`。
+2. 放素材：剪好的口播放到 `skills/talking-head-motion/template/public/talk.mp4`；没剪的原始素材放进 `template/raw/`。
+3. 开始：读根目录的 AGENTS.md，在 template 里反复跑 `npm run next`，它每次只说现在该做的一步。
+4. 要问用户的事（不要替用户决定）：做哪些部分、横屏还是竖屏、风格、删哪些句子、分镜。用户不想答就用 `npm run quick`（极速模式，横竖屏按原片方向自动定）。
+
+如实告诉用户的限制：不是一键出片，要答几轮选择题、等渲染；自动找脸找字只支持 macOS；语音识别要装 whisper.cpp，或者用剪映导出的 .srt 代替；好不好看要人看成片；Remotion 对 3 人以上公司收授权费。
+
+## 入口
+
+- [AGENTS.md](https://github.com/jaydenxig/talking-head-motion/blob/main/AGENTS.md)：给 AI 的操作说明和必须守的规矩（不写秒数、不估坐标、只改四个文件、照检查器报错改）
+- [SKILL.md](https://github.com/jaydenxig/talking-head-motion/blob/main/skills/talking-head-motion/SKILL.md)：主流程（选模块 → 出风格样板 → 做整片）
+- [README.md](https://github.com/jaydenxig/talking-head-motion/blob/main/README.md)：给人看的介绍、样板图、一键安装说明
+
+## 规则（做到哪一步再读哪一份）
+
+- [剪口播](https://github.com/jaydenxig/talking-head-motion/blob/main/skills/talking-head-motion/references/cutting.md)
+- [完整范例：一条教程口播开头一分钟](https://github.com/jaydenxig/talking-head-motion/blob/main/skills/talking-head-motion/references/example.md)
+- [风格怎么挑](https://github.com/jaydenxig/talking-head-motion/blob/main/skills/talking-head-motion/references/style-picker.md)
+- [音效](https://github.com/jaydenxig/talking-head-motion/blob/main/skills/talking-head-motion/references/sound.md)
+
+## 可选
+
+- [换模型考试：DeepSeek 验收记录](https://github.com/jaydenxig/talking-head-motion/blob/main/eval/验收记录.md)
+- [第三方工具和许可](https://github.com/jaydenxig/talking-head-motion/blob/main/THIRD_PARTY.md)

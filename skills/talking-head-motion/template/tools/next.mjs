@@ -7,6 +7,7 @@
 //   node tools/next.mjs --ok <步骤>    # 需要用户点头的步骤，用户确认后记一笔：takes / modules / text / style / assets / storyboard
 //   node tools/next.mjs --undo <步骤>  # 撤销某一步的确认
 //   node tools/next.mjs --reset        # 新的一期：清掉所有确认记录
+import './env.mjs';  // 找得到「一键安装」装进 .runtime/ 的 ffmpeg
 import {spawnSync} from 'node:child_process';
 import {existsSync, readFileSync, readdirSync, statSync, writeFileSync, rmSync} from 'node:fs';
 import path from 'node:path';
@@ -24,6 +25,7 @@ if (process.argv.includes('--reset')) { rmSync(stateFile, {force: true}); consol
 if (process.argv.includes('--quick')) {
   const now = new Date().toISOString();
   ['modules', 'style', 'assets'].forEach((k) => { state.ok[k] = state.ok[k] || now; });
+  state.quick = true;  // 量完口播后按原片方向定横竖屏（见下面「极速模式定横竖屏」）
   save();
   console.log('已开启极速模式：沿用 config.js 当前模块与风格，跳过繁琐选择题，直接推进到时间轴/写分镜。\n');
 }
@@ -50,6 +52,26 @@ const sen = await load('src/sentences.js');
 const lint = await runLint().catch((e) => ({errors: [{where: '程序', msg: `检查器跑不起来：${e.message}`}], warns: []}));
 const M = CONFIG.modules || {};
 const landscapeSrc = MEASURED.talk ? MEASURED.talk.width >= MEASURED.talk.height : null;
+
+// 极速模式定横竖屏：跳过了「横屏还是竖屏」这道题，就按原片方向来（竖着拍的做竖屏，横着拍的做横屏），
+// 不然会沿用 config.js 里默认的横屏，竖拍的人被放大裁切、画面发虚。每条口播只自动定一次，之后用户手改 config.js 不会被改回去。
+if (state.quick && landscapeSrc !== null && MEASURED.talk.sig === sig && state.quickOrient !== sig) {
+  const want = landscapeSrc ? 'landscape' : 'portrait';
+  const cfgFile = path.join(root, 'src/config.js');
+  const src = readFileSync(cfgFile, 'utf8');
+  const re = /(\borientation:\s*)'(landscape|portrait)'/;
+  if (re.test(src)) {
+    if (CONFIG.orientation !== want) {
+      writeFileSync(cfgFile, src.replace(re, `$1'${want}'`));
+      CONFIG.orientation = want;
+    }
+    console.log(`极速模式：原片是${landscapeSrc ? '横' : '竖'}着拍的，成片做${landscapeSrc ? '横屏（16:9）' : `竖屏（9:16，${({pip: '小头像 + 满屏图卡', split: '上图下人', float: '人全屏 + 浮卡'})[CONFIG.portraitLayout || 'pip'] || CONFIG.portraitLayout}）`}。想换就改 src/config.js 的 orientation 和 portraitLayout。\n`);
+  } else {
+    console.log(`极速模式：原片是${landscapeSrc ? '横' : '竖'}着拍的，但 src/config.js 里没找到 orientation 这一行，没法自动改，请手动写成 orientation: '${want}'。\n`);
+  }
+  state.quickOrient = sig;
+  save();
+}
 
 // 原始素材：raw/ 下有没剪过的口播，就先走「识别 → 挑句子 → 剪」三步；口播已经剪好直接放 public/ 的，跳过这三步
 const rawDir = path.join(root, 'raw');
@@ -84,8 +106,8 @@ const rawSteps = !fromRaw ? [] : [
 // 每一步：done = 过关了没有；todo = 没过关时要做什么
 const steps = [
   {name: '环境', done: () => has('ffmpeg') && has('ffprobe') && existsSync(path.join(root, 'node_modules/remotion')), todo: () => [
-    !existsSync(path.join(root, 'node_modules/remotion')) && '跑：npm install',
-    !(has('ffmpeg') && has('ffprobe')) && '装 ffmpeg（macOS：brew install ffmpeg；Windows：winget install ffmpeg）',
+    '还没装齐。最省事：让用户双击仓库根目录的「一键安装-Mac.command」或「一键安装-Windows.bat」。',
+    !existsSync(path.join(root, 'node_modules/remotion')) ? '你自己装的话：先跑 npm install，再跑 npm run setup（装 ffmpeg、渲染用的浏览器、音效），最后 npm run doctor 看还缺什么。' : '你自己装的话：跑 npm run setup（装 ffmpeg、渲染用的浏览器、音效），再 npm run doctor 看还缺什么。',
   ]},
   ...rawSteps,
   {name: '口播素材', done: () => existsSync(talk), todo: () => [

@@ -4,6 +4,7 @@
 // 时间怎么来的：识别工具给的时间不够准（开头有静音会整体漂，整段识别还会漏字）。
 // 所以先按音量量出「哪些时间段真的在说话」，按停顿切成一小段一小段分别识别，再把字铺进各自的时间段——
 // 每个停顿的位置是量出来的，句子的起止和「说到哪个词」都能对上。
+import './env.mjs';  // 找得到「一键安装」装进 .runtime/ 的 ffmpeg
 import {execFileSync, spawnSync} from 'node:child_process';
 import {existsSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import os from 'node:os';
@@ -73,7 +74,7 @@ export const valleyNear = (db, t, span = 0.25) => {
 };
 
 export const findWhisper = () => {
-  const bin = ['whisper-cli', 'whisper-cpp', 'whisper'].find((b) => run('which', [b]).status === 0);
+  const bin = ['whisper-cli', 'whisper-cpp', 'whisper'].find((b) => run(process.platform === 'win32' ? 'where' : 'which', [b]).status === 0);
   const dir = path.join(os.homedir(), '.whisper-models');
   const models = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.bin')) : [];
   const model = process.env.WHISPER_MODEL || ['large-v3-turbo', 'large-v3', 'large', 'medium', 'small', 'base'].map((n) => models.find((f) => f.includes(n))).filter(Boolean).map((f) => path.join(dir, f))[0];

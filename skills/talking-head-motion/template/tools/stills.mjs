@@ -5,10 +5,12 @@
 //   node tools/stills.mjs --at 12.5,30    # 出指定秒数的画面
 //   可选：--scale 0.5（缩小一半，默认）、--out out/stills、--no-label（不加顶部的镜号标签）
 // 环境变量 REMOTION_BROWSER 可以指定 Chrome 路径。
+import './env.mjs';  // 找得到「一键安装」装进 .runtime/ 的 ffmpeg
 import {bundle} from '@remotion/bundler';
 import {renderStill, selectComposition} from '@remotion/renderer';
 import {execFileSync} from 'node:child_process';
-import {mkdirSync, readdirSync, rmSync} from 'node:fs';
+import {copyFileSync, mkdirSync, mkdtempSync, readdirSync, rmSync} from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {runLint} from './lint.mjs';
@@ -52,7 +54,10 @@ const files = readdirSync(out).filter((f) => f.endsWith('.png')).sort();
 if (files.length > 1) {
   const portrait = P.shots.length && (await import('../src/config.js')).CONFIG.orientation === 'portrait';
   const cols = Math.min(files.length, portrait ? 6 : 3), rows = Math.ceil(files.length / cols);
-  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-pattern_type', 'glob', '-i', path.join(out, '*.png'), '-vf', `scale=${portrait ? 360 : 640}:-1,tile=${cols}x${rows}:padding=6:color=white`, '-frames:v', '1', '-q:v', '3', path.join(out, '总览.jpg')]);
+  const seq = mkdtempSync(path.join(os.tmpdir(), 'stills-'));  // Windows 版 ffmpeg 不认 *.png 这种写法，按序号拷一份
+  files.forEach((f, i) => copyFileSync(path.join(out, f), path.join(seq, `${String(i + 1).padStart(3, '0')}.png`)));
+  execFileSync('ffmpeg', ['-loglevel', 'error', '-y', '-i', path.join(seq, '%03d.png'), '-vf', `scale=${portrait ? 360 : 640}:-1,tile=${cols}x${rows}:padding=6:color=white`, '-frames:v', '1', '-q:v', '3', path.join(out, '总览.jpg')]);
+  rmSync(seq, {recursive: true, force: true});
   console.log(`\n总览图：${path.join(out, '总览.jpg')}`);
 }
 console.log(`完成：${out}（${files.length} 张）`);

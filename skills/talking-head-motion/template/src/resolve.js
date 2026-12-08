@@ -230,11 +230,6 @@ export const resolveLayout = (config, measured = {}, look) => {
       if (!cutout.center) cutout.scale = clamp(cutout.width / 1120, 0.55, 1);
     }
   }
-  // 竖屏「人全屏 + 浮卡」：浮卡会自动压到下巴下方，但如果拍得太近导致胸口位置不够（下巴低于 1060 像素）还是会挤
-  if (face && portrait && config.portraitLayout === 'float') {
-    const chin = full.map(face.x, face.y).y + face.h * source.height * full.k * 0.55;
-    if (chin > 1060) issues.push({level: 'warn', where: '版式', msg: `竖屏用的是 float（人全屏 + 浮卡），但这条口播人拍得太近，下巴已经到第 ${Math.round(chin)} 像素，胸口放浮卡空间太挤。把 config.js 的 portraitLayout 换成 'split'（上图下人）或 'pip'（小头像）`});
-  }
   return {canvas, portrait, source, face, crop, full, band, cutout, issues};
 };
 
@@ -468,12 +463,12 @@ export const resolveProject = ({config, shots = [], sentences = [], words = {}, 
   const subs = sentences.map((s) => ({from: s.from, to: s.to, text: s.text, id: s.id, words: (words && words[s.id]) || null}));
 
   // 4. 露脸占比：整张脸 / 小窗 / 不见人，以及各自最长连续多久
-  const layoutKind = config.orientation === 'portrait' ? (config.portraitLayout || 'split') : 'landscape';
+  const layoutKind = config.orientation === 'portrait' ? (config.portraitLayout || 'pip') : 'landscape';
   const M = config.modules || {};
   const faceOf = (s) => {
     if (s.state === 'full' || M.cards === false) return 'full';
     if (s.state === 'cutout') return 'full';
-    if (layoutKind === 'float') return 'full';
+    if (layoutKind === 'float') return 'hidden';  // 浮卡以脸为中心摆，会挡住脸
     if (layoutKind === 'split') return 'small';
     return M.avatar === false ? 'hidden' : 'small';
   };

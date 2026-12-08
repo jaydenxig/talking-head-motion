@@ -9,6 +9,7 @@
 //
 // 找脸和找字用的是 macOS 自带的识别（tools/vision.swift）。其他系统暂时没有接识别：
 // 脸的位置手填 config.js 的 source / avatar.crop，要框的地方写 focus: {rect: [x, y, 宽, 高]}。
+import './env.mjs';  // 找得到「一键安装」装进 .runtime/ 的 ffmpeg
 import {execFileSync, spawnSync} from 'node:child_process';
 import {existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync} from 'node:fs';
 import os from 'node:os';

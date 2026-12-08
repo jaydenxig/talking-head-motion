@@ -18,6 +18,8 @@
     "remotion": "4.0.371"
   },
   "scripts": {
+    "setup": "node tools/setup.mjs",
+    "doctor": "node tools/doctor.mjs",
     "next": "node tools/next.mjs",
     "quick": "node tools/next.mjs --quick",
     "raw": "node tools/raw.mjs",
@@ -33,7 +35,7 @@
     "cover": "node tools/cover-frames.mjs",
     "render": "node tools/render.mjs",
     "srt": "node tools/make-srt.mjs out/subtitles.srt",
-    "sfx": "bash tools/fetch-sfx.sh",
+    "sfx": "node tools/fetch-sfx.mjs",
     "samples": "node tools/make-samples.mjs"
   }
 }

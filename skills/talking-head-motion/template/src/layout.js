@@ -6,9 +6,9 @@
 export const layoutOf = (width, height, portraitLayout) => {
   if (width >= height) return {kind: 'landscape', portrait: false, zone: {top: 0, height, scale: 1}, overlayTop: {chapter: 300, note: 340, tag: 50}};
   const base = {portrait: true, overlayTop: {chapter: 1020, note: 1060, tag: 200}};
-  if (portraitLayout === 'float') return {...base, kind: 'float', zone: {top: 940, height: 430, scale: 0.76}};
-  if (portraitLayout === 'pip') return {...base, kind: 'pip', zone: {top: 330, height: 1100, scale: 1}};
-  return {...base, kind: 'split', band: 1000, zone: {top: 150, height: 790, scale: 0.94}};
+  if (portraitLayout === 'float') return {...base, kind: 'float', zone: {top: 330, height: 900, scale: 0.9}};  // 实际位置由 floatZone 按脸算
+  if (portraitLayout === 'split') return {...base, kind: 'split', band: 1000, zone: {top: 150, height: 790, scale: 0.94}};
+  return {...base, kind: 'pip', zone: {top: 330, height: 1100, scale: 1}};  // 没写就按默认的小头像
 };
 
 // 图卡段落里字幕顶边在第几像素（没开字幕返回 null）。截图和录屏会撑满区域，要给字幕让出地方
@@ -21,16 +21,20 @@ export const subtitleTop = (lay, height, subtitle, on) => {
   return Math.round(height - bottom - sub.size * 2.9);
 };
 
-// 竖屏 float（人全屏 + 浮卡）动态避脸：有实测人脸时自动压到下巴下方，绝不挡嘴
+// 竖屏 float（人全屏 + 浮卡）：讲图卡时，信息比露脸要紧。
+// 观众的视线本来就停在脸上，所以卡片以脸为中心摆、做大，可以挡住脸（人的身体和背景还在，仍是「真人在讲」的感觉）。
+// 没量到脸就按竖屏口播常见的脸位（画面高度 36% 处）摆。上边躲开状态栏，下边躲开字幕。
 export const floatZone = (L) => {
   const base = {left: 0, width: L.canvas.width, stack: L.portrait, ...L.zone};
   if (L.kind !== 'float') return base;
+  const H = L.canvas.height;
   const fb = faceBoxOf(L);
-  const floor = (L.subTop !== null && L.subTop !== undefined ? L.subTop - 16 : L.canvas.height - 520);
-  const top = fb ? Math.max(920, Math.min(Math.round(fb.y1 + 26), floor - 280)) : base.top;
-  const height = Math.max(280, Math.min(base.height, floor - top));
-  const scale = Math.min(0.68, Math.max(0.56, Math.round((height / 640) * 100) / 100));
-  return {...base, top, height, scale};
+  const ceil = 230;
+  const floor = (L.subTop !== null && L.subTop !== undefined ? L.subTop - 24 : H - 520);
+  const height = Math.max(520, Math.min(940, floor - ceil));
+  const center = fb ? (fb.y0 + fb.y1) / 2 : H * 0.36;
+  const top = Math.round(Math.max(ceil, Math.min(center - height / 2, floor - height)));
+  return {...base, top, height, scale: 0.9};
 };
 
 // 这一镜的图卡区域。L 需要：canvas、zone、portrait、layout（resolveLayout 的结果）、subTop
