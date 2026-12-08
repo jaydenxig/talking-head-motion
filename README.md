@@ -17,7 +17,7 @@
 - **限制，先说清楚**：
   - 不是一键出片：要回答几轮选择题；渲染要等，实测 25 秒的片子在 M 芯片 Mac 上 40 秒出完（有音效、无音效两版），片子越长越久。
   - 自动找脸、找字只支持 macOS。Windows、Linux 上小头像按画面正中裁，人坐得偏要在 `config.js` 里手填位置。
-  - 语音识别用 whisper.cpp（一键安装在 Mac + Homebrew 上可以帮你装）；不装也行，用剪映识别字幕、导出 .srt 交给它。但「把没剪的原始素材交给它自动挑句子」这一步需要装。
+  - 语音识别用 whisper.cpp（一键安装在 Mac + Homebrew 上可以帮你装；让 AI 装的话，它会先问你要不要装，同意后跑 `npm run setup -- --whisper`）；不装也行，用剪映识别字幕、导出 .srt 交给它。但「把没剪的原始素材交给它自动挑句子」这一步需要装。
   - 检查器只管「有没有错」：没挡脸、没裁空、字放得下。好不好看、节奏对不对，要人看静帧总览和成片。
   - 花费看模型：写一次分镜约 130–240 万 token（大部分是重复读的历史对话，能命中缓存），以模型后台扣费为准。
   - Remotion 对 3 人以上的公司收授权费，见 [THIRD_PARTY.md](THIRD_PARTY.md)。
@@ -110,7 +110,7 @@ GitHub 上点「Code → Download ZIP」下载解压（或 `git clone`），然�
 | ffmpeg | 电脑上没有才装，放在 `template/.runtime/`，只给这个模板用 |
 | 渲染用的浏览器（约 90 MB） | 先从国内镜像下，不行再从谷歌下（Remotion 默认从谷歌下，国内常常下不动） |
 | 音效 | 从 HyperFrames 的 npm 包里取 |
-| 语音识别（可选，约 600 MB） | 只有 Mac + Homebrew 能自动装，会先问你；不装就用剪映识别字幕、导出 .srt |
+| 语音识别（可选，约 600 MB） | 只有 Mac + Homebrew 能自动装，会先问你（AI 助手装的话，它在对话里问你，同意后跑 `npm run setup -- --whisper`）；不装就用剪映识别字幕、导出 .srt |
 
 除了 Node.js，其余都装在 `skills/talking-head-motion/template/` 里面，不改系统设置；重复双击没关系，装过的会跳过。
 装完随时可以跑 `npm run doctor` 自检。

@@ -4,7 +4,7 @@
 // 时间怎么来的：识别工具给的时间不够准（开头有静音会整体漂，整段识别还会漏字）。
 // 所以先按音量量出「哪些时间段真的在说话」，按停顿切成一小段一小段分别识别，再把字铺进各自的时间段——
 // 每个停顿的位置是量出来的，句子的起止和「说到哪个词」都能对上。
-import './env.mjs';  // 找得到「一键安装」装进 .runtime/ 的 ffmpeg
+import {runtime} from './env.mjs';  // 找得到「一键安装」装进 .runtime/ 的 ffmpeg 和识别模型
 import {execFileSync, spawnSync} from 'node:child_process';
 import {existsSync, readFileSync, readdirSync, writeFileSync} from 'node:fs';
 import os from 'node:os';
@@ -75,14 +75,16 @@ export const valleyNear = (db, t, span = 0.25) => {
 
 export const findWhisper = () => {
   const bin = ['whisper-cli', 'whisper-cpp', 'whisper'].find((b) => run(process.platform === 'win32' ? 'where' : 'which', [b]).status === 0);
-  const dir = path.join(os.homedir(), '.whisper-models');
-  const models = existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.bin')) : [];
-  const model = process.env.WHISPER_MODEL || ['large-v3-turbo', 'large-v3', 'large', 'medium', 'small', 'base'].map((n) => models.find((f) => f.includes(n))).filter(Boolean).map((f) => path.join(dir, f))[0];
+  // 模型先找 ~/.whisper-models/（几个项目共用），再找 template/.runtime/whisper-models/（AI 助手没权限写主目录时装在这）
+  const models = [path.join(os.homedir(), '.whisper-models'), path.join(runtime, 'whisper-models')]
+    .flatMap((dir) => existsSync(dir) ? readdirSync(dir).filter((f) => f.endsWith('.bin')).map((f) => path.join(dir, f)) : []);
+  const model = process.env.WHISPER_MODEL || ['large-v3-turbo', 'large-v3', 'large', 'medium', 'small', 'base'].map((n) => models.find((f) => path.basename(f).includes(n))).filter(Boolean)[0];
   return bin && model && existsSync(model) ? {bin, model} : null;
 };
 export const WHISPER_HELP = [
   '这台电脑上没找到语音识别工具（whisper.cpp）或它的模型。',
-  '装 whisper.cpp（macOS：brew install whisper-cpp），再把模型（如 ggml-large-v3-turbo.bin）放到 ~/.whisper-models/，',
+  'Mac + Homebrew：跑 npm run setup -- --whisper 会自动装（约 600 MB；AI 助手请先问过用户）。',
+  '自己装：装 whisper.cpp（macOS：brew install whisper-cpp），再把模型（如 ggml-large-v3-turbo.bin）放到 ~/.whisper-models/，',
   '或者用环境变量 WHISPER_MODEL 指到模型文件。',
 ].join('\n');
 

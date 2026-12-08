@@ -13,6 +13,7 @@ import {existsSync, readFileSync, readdirSync, statSync, writeFileSync, rmSync} 
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 import {runLint} from './lint.mjs';
+import {findWhisper} from './speech.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const stateFile = path.join(root, '.progress.json');
@@ -40,6 +41,15 @@ for (const [flag, val] of [['ok', true], ['undo', false]]) {
 
 const load = async (f) => import(pathToFileURL(path.join(root, f)).href + `?t=${Date.now()}`);
 const has = (cmd) => spawnSync(cmd, ['-version'], {stdio: 'ignore'}).status === 0;
+// 语音识别没装时，给 AI 助手的话：先问用户，别自己决定下 600 MB
+const canAutoWhisper = () => process.platform === 'darwin' && spawnSync('brew', ['--version'], {stdio: 'ignore'}).status === 0;
+const noWhisperTodo = (noInstall) => [
+  '这台电脑还没装语音识别（whisper.cpp）。先问用户选哪条路，不要替用户决定：',
+  canAutoWhisper()
+    ? '  · 装（约 600 MB，几分钟）：用户同意后跑 npm run setup -- --whisper，装好再跑 npm run next'
+    : `  · 装：${process.platform === 'darwin' ? '这台 Mac 没有 Homebrew，要用户先装好 Homebrew（https://brew.sh），再跑 npm run setup -- --whisper' : 'Windows 没法自动装，见 template/README.md'}`,
+  `  · 不装：${noInstall}`,
+];
 const mtime = (f) => (existsSync(path.join(root, f)) ? statSync(path.join(root, f)).mtimeMs : 0);
 const read = (f) => (existsSync(path.join(root, f)) ? readFileSync(path.join(root, f), 'utf8') : '');
 const {CONFIG} = await load('src/config.js');
@@ -81,7 +91,7 @@ const fromRaw = rawVideos.length > 0 || takes.TAKES.length > 0;
 const takesFresh = takes.CLIPS.length > 0 && takes.CLIPS.every((c) => { const f = path.join(rawDir, c.file); return existsSync(f) && `${statSync(f).size}-${Math.round(statSync(f).mtimeMs)}` === c.sig; });
 const nKeep = takes.TAKES.filter((t) => t.keep).length, nDrop = takes.TAKES.length - nKeep;
 const rawSteps = !fromRaw ? [] : [
-  {name: '识别原始素材', done: () => takesFresh, todo: () => [
+  {name: '识别原始素材', done: () => takesFresh, todo: () => !findWhisper() ? noWhisperTodo(`请用户自己把口播剪好（剪映就行），连同剪映导出的 .srt 一起给你；把 raw/ 里的原始素材挪走，剪好的口播放到 public/${CONFIG.talk}，再跑 npm run next`) : [
     takes.TAKES.length ? 'raw/ 下的素材换过了，要重新识别。跑：npm run raw -- --force' : '跑：npm run raw（有专有名词就带上：npm run raw -- --vocab "Muse,Claude"）',
     '它把 raw/ 下没剪过的口播逐句识别出来、编上号（R001、R002…），写进 src/takes.js，并先标出疑似「说错重来」的句子。',
     '另外录的声音也放在 raw/ 的话，它会按波形自动对齐，剪的时候替换手机的声音。',
@@ -126,7 +136,7 @@ const steps = [
     '用户选好以后跑：npm run next -- --ok modules',
   ]},
   {name: '音效文件', done: () => !M.sfx || existsSync(path.join(root, 'public/sfx')), todo: () => ['跑：npm run sfx']},
-  {name: '句子时间轴', done: () => !demoSentences && MEASURED.talk && Math.abs((sen.DURATION || 0) - MEASURED.talk.duration) < 0.3, todo: () => [
+  {name: '句子时间轴', done: () => !demoSentences && MEASURED.talk && Math.abs((sen.DURATION || 0) - MEASURED.talk.duration) < 0.3, todo: () => !findWhisper() ? noWhisperTodo('请用户用剪映识别这条口播、导出 .srt 给你，跑 npm run timeline -- --srt 字幕.srt') : [
     demoSentences ? '跑：npm run timeline' : '口播换过了，句子要重新识别。跑：npm run timeline -- --force',
     '有专有名词（产品名、人名）就带上，识别更准：npm run timeline -- --vocab "Muse,Claude"',
     '它把口播里的每句话识别出来、编上号（S01、S02…）。后面的分镜表按编号指句子，不用写秒数。',

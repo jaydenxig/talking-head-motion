@@ -37,7 +37,7 @@ Remotion 项目。**不知道该干什么就跑 `npm run next`**：它看这期�
 - `src/schema.js`：每种卡片能填什么。检查器、卡片菜单都读它。
 - `src/Film.jsx`：渲染引擎；`src/styles.js`：风格库（6 类 × 3 套，加上可以单独替换的零件）；`src/sfx.js`：音效和动画共用的节拍。
 - `tools/vision.swift`：找脸、找字，用的是 macOS 自带的识别。其他系统暂时没有接：脸的位置手填 `config.js` 的 `source` / `avatar.crop`，要框的地方写 `focus: {rect: [x, y, 宽, 高]}`。
-- 语音识别用 whisper.cpp（`brew install whisper-cpp`，模型放 `~/.whisper-models/`）；没有的话用任何工具出一份 .srt 也行。
+- 语音识别用 whisper.cpp：Mac + Homebrew 跑 `npm run setup -- --whisper` 自动装（约 600 MB）；或者自己 `brew install whisper-cpp`，模型放 `~/.whisper-models/`；没有的话用任何工具出一份 .srt 也行。
 
 无头服务器上渲染时，如果 Chrome 启动失败，加 `--browser-executable=<chrome-headless-shell 路径>`（样板和静帧工具用环境变量 `REMOTION_BROWSER`）。
 渲染完记得清掉系统临时目录里的 `remotion-webpack-bundle-*`，每份会复制一遍 public/，素材大时很占磁盘。

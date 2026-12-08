@@ -51,7 +51,7 @@ export const check = async () => {
   try { whisper = (await import(pathToFileURL(path.join(root, 'tools/speech.mjs')).href)).findWhisper(); } catch {}
   add(false, '语音识别（whisper.cpp + 模型）', !!whisper,
     process.platform === 'darwin'
-      ? '想装：再双击一次「一键安装」，问你要不要装语音识别时选是（约 600 MB）。不装也行：用剪映识别字幕、导出 .srt，跑 npm run timeline -- --srt 字幕.srt'
+      ? '想装（约 600 MB）：跑 npm run setup -- --whisper，或者再双击一次「一键安装」选是。不装也行：用剪映识别字幕、导出 .srt，跑 npm run timeline -- --srt 字幕.srt'
       : '不装也行：用剪映识别字幕、导出 .srt，跑 npm run timeline -- --srt 字幕.srt。想装的话见 template/README.md',
     whisper ? path.basename(whisper.model) : '没装的话：口播要先自己剪好，原始素材自动挑句子（npm run raw）用不了');
 

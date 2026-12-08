@@ -3,6 +3,10 @@
 // 双击仓库根目录的「一键安装-Mac.command」/「一键安装-Windows.bat」会先装好 Node.js 和依赖，再跑它。
 // 每一样都是「已经有就跳过」，重复跑没关系。装的东西都放在 template/.runtime/ 和 node_modules/ 里，不碰系统。
 //
+// 参数：
+//   --whisper       语音识别（约 600 MB）不问直接装。AI 助手跑安装时没法当场问用户，先在对话里问过，用户同意再加这个参数跑一次
+//   --no-whisper    不装语音识别，也不问
+//
 // 环境变量（一般用不到）：
 //   THM_REGISTRY    npm 源（双击安装时自动选：官方源连不上就用 npmmirror）
 //   THM_FORCE=1     电脑上有 ffmpeg 也再装一份到 .runtime/（测试用）
@@ -21,6 +25,8 @@ const has = (cmd, args = ['-version']) => spawnSync(cmd, args, {stdio: 'ignore'}
 const MIRROR = 'https://registry.npmmirror.com';
 const step = (n, s) => console.log(`\n【${n}】${s}`);
 const tty = process.stdin.isTTY && process.stdout.isTTY;
+const argv = process.argv.slice(2);
+const wantWhisper = argv.includes('--whisper'), noWhisper = argv.includes('--no-whisper');
 
 // npm 源：双击安装时已经选好；单独跑就测一下官方源，连不上用国内镜像
 const pickRegistry = async () => {
@@ -144,26 +150,44 @@ else {
 // 4. 语音识别（可选，只有 macOS + Homebrew 能自动装）
 step(4, '语音识别（可选）');
 const {findWhisper} = await import('./speech.mjs');
+// 模型默认放 ~/.whisper-models/（几个项目共用）；写不进去（比如 AI 助手的权限只让改项目文件夹）就放 template/.runtime/
+const modelDir = () => {
+  const home = path.join(os.homedir(), '.whisper-models');
+  try { mkdirSync(home, {recursive: true}); const probe = path.join(home, '.thm-probe'); writeFileSync(probe, ''); rmSync(probe); return home; }  // 真写一下：沙箱里权限位看着能写也可能被拦
+  catch { const d = path.join(runtime, 'whisper-models'); mkdirSync(d, {recursive: true}); return d; }
+};
 if (findWhisper()) console.log('  ✓ 已经有了');
+else if (noWhisper) console.log('  先不装（--no-whisper）。');
 else {
   const brew = process.platform === 'darwin' && has('brew', ['--version']);
-  console.log('  没装。不装也能用：口播先自己剪好，用剪映识别出字幕、导出 .srt 交给它。');
-  console.log('  装了的好处：能把没剪过的原始素材直接交给它，它自己识别、挑掉说错重来的句子。');
+  if (!wantWhisper) {
+    console.log('  没装。不装也能用：口播先自己剪好，用剪映识别出字幕、导出 .srt 交给它。');
+    console.log('  装了的好处：能把没剪过的原始素材直接交给它，它自己识别、挑掉说错重来的句子。');
+  }
   if (!brew) {
-    console.log(process.platform === 'darwin' ? '  这台 Mac 没有 Homebrew，没法自动装，先跳过。' : '  Windows 先跳过，用剪映导出字幕的办法就行。');
-  } else if (await ask('  要装语音识别吗？要下载约 600 MB')) {
-    if (!has('whisper-cli', ['--help'])) {
+    console.log(process.platform === 'darwin' ? '  这台 Mac 没有 Homebrew，没法自动装，先跳过。想装的话，请用户先自己装好 Homebrew（https://brew.sh），再跑 npm run setup -- --whisper。' : '  Windows 先跳过，用剪映导出字幕的办法就行。');
+  } else if (wantWhisper || await ask('  要装语音识别吗？要下载约 600 MB')) {
+    let ok = has('whisper-cli', ['--help']);
+    if (!ok) {
       console.log('  用 Homebrew 装 whisper-cpp…');
       spawnSync('brew', ['install', 'whisper-cpp'], {stdio: 'inherit'});
+      ok = has('whisper-cli', ['--help']);
+      if (!ok) console.log('  ✗ whisper-cpp 没装上。如果是 AI 助手在跑，可能是权限不让改系统目录：请用户自己打开「终端」跑 brew install whisper-cpp，再跑一次 npm run setup -- --whisper。');
     }
-    const model = path.join(os.homedir(), '.whisper-models/ggml-large-v3-turbo-q5_0.bin');
-    if (!existsSync(model)) {
-      const name = path.basename(model);
-      await download([`https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/${name}`, `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${name}`], model, '识别模型');
+    if (ok && !findWhisper()) {
+      const name = 'ggml-large-v3-turbo-q5_0.bin';
+      const dir = modelDir();
+      if (dir.startsWith(runtime)) console.log(`  主目录写不进去，模型放到 ${path.relative(root, dir)}/`);
+      await download([`https://hf-mirror.com/ggerganov/whisper.cpp/resolve/main/${name}`, `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/${name}`], path.join(dir, name), '识别模型');
     }
-    console.log(findWhisper() ? '  ✓ 装好了' : '  ✗ 没装成，先用剪映导出字幕的办法');
+    if (findWhisper()) console.log('  ✓ 装好了');
+    else console.log('  ✗ 没装成，先用剪映导出字幕的办法');
+  } else if (tty) {
+    console.log('  好，先不装。以后想装：再双击一次「一键安装」，或者跑 npm run setup -- --whisper。');
   } else {
-    console.log(tty ? '  好，先不装。以后想装再双击一次「一键安装」。' : '  （不是在终端里跑的，不问了，先跳过）');
+    console.log('  （不是在终端里跑的，没法当场问，先跳过。）');
+    console.log('  如果你是 AI 助手：问用户要不要装（约 600 MB）。素材没剪过、想让它自动挑掉说错重来的句子，就要装。');
+    console.log('  用户说要，就跑：npm run setup -- --whisper');
   }
 }
 
