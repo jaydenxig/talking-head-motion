@@ -8,3 +8,4 @@ raw/*
 !raw/README.md
 src/takes.backup.js
 .runtime/
+.found-videos.json

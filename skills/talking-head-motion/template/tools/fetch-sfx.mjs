@@ -3,7 +3,7 @@
 // 想换成自己的音效：把同名 mp3 放进 public/sfx/，或改 src/sfx.js 里的 SOUND 表。
 // 用 Node 写是为了 Windows 也能跑（以前是 bash 脚本）。
 import {spawnSync} from 'node:child_process';
-import {npm} from './env.mjs';
+import {npmSafe} from './env.mjs';
 import {copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync} from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -16,9 +16,10 @@ const INNER = 'package/dist/skills/media-use/audio/assets/sfx';
 export const fetchSfx = ({registry = process.env.THM_REGISTRY} = {}) => {
   const tmp = mkdtempSync(path.join(os.tmpdir(), 'thm-sfx-'));
   try {
-    const p = npm(['pack', `hyperframes@${VER}`, '--silent', ...(registry ? ['--registry', registry] : [])], {cwd: tmp, encoding: 'utf8'});
+    // 连不上官方源会自动换国内镜像；失败时把 npm 的原话打出来
+    const p = npmSafe(['pack', `hyperframes@${VER}`], {cwd: tmp, registry, label: '下载音效包'});
     const tgz = readdirSync(tmp).find((f) => f.endsWith('.tgz'));
-    if (p.status !== 0 || !tgz) throw new Error(`下载音效包失败：${(p.stderr || p.error?.message || '').trim().slice(0, 300)}`);
+    if (!p.ok || !tgz) throw new Error('下载音效包失败（原因见上面 npm 的原话）。也可以指定源再试：THM_REGISTRY=https://registry.npmmirror.com npm run sfx');
     // tar 在 macOS、Linux 和 Windows 10 以上都自带；用相对路径，避开 Windows 盘符的问题
     const t = spawnSync('tar', ['-xzf', tgz, INNER], {cwd: tmp, encoding: 'utf8'});
     if (t.status !== 0) throw new Error(`解压音效包失败：${(t.stderr || t.error?.message || '').trim().slice(0, 300)}`);

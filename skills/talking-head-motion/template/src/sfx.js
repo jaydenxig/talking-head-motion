@@ -55,7 +55,7 @@ export const buildSfx = (fps, shots, pack, modules = {cards: true, overlays: tru
       if (B.picsThen !== undefined) add(a + B.picsThen, 'cardAppear');
     } else if (modules.overlays && s.overlay && s.overlay.type === 'behind') {
       add(a + (beatsOf(s).behind ?? 4), 'payoff');
-    } else if (modules.overlays && s.overlay && s.overlay.type !== 'tag') add(a + 4, 'overlay');
+    } else if (modules.overlays && s.overlay && s.overlay.type !== 'tag') add(a + (beatsOf(s).ov ?? 4), 'overlay');
     if (!s.card || !modules.cards) return;
     const B = beatsOf(s);
     // 接着上一镜的录屏没有「弹出」这个动作，就不响

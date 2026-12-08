@@ -23,5 +23,12 @@ export const writeSentences = (dest, sentences, duration, source) => {
     ...sentences.map((s, i) => `  ${id(i)}: ${JSON.stringify(s.words || [])},`),
     '};',
     '',
+    ...(sentences.some((s) => s.take) ? [
+      '// 每句来自原始素材的哪一句、剪出来时的原文（机器生成，别改）。重剪时用它认出你改过哪几句，把改过的字接过来。',
+      'export const FROM_TAKES = {',
+      ...sentences.map((s, i) => (s.take ? `  ${id(i)}: [${q(s.take)}, ${q(s.genText ?? s.text)}],` : null)).filter(Boolean),
+      '};',
+      '',
+    ] : []),
   ].join('\n'));
 };

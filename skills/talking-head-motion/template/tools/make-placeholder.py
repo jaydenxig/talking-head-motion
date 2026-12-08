@@ -132,4 +132,8 @@ for i in range(N):
     ff.stdin.write(fr.tobytes())
 ff.stdin.close()
 ff.wait()
-print(f'完成：{a.out}（{W}×{H}，{a.seconds} 秒）')
+# 留个记号：npm run next 看到口播还是这条占位视频，会提醒换成真的（文件一换，大小对不上，记号就不算数了）
+import json, os
+with open(a.out + '.placeholder.json', 'w') as fh:
+    json.dump({'size': os.path.getsize(a.out), 'note': '这是 make-placeholder.py 生成的占位口播，换成真的口播后这个文件可以删掉'}, fh, ensure_ascii=False)
+print(f'完成：{a.out}（{W}×{H}，{a.seconds} 秒）。这是占位视频，只用来试效果；npm run next 会一直提醒换成真的口播')

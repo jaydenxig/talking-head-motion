@@ -5,7 +5,7 @@
 //   node tools/lint.mjs            # npm run check
 //   node tools/lint.mjs --cards    # npm run cards：卡片菜单——有哪些卡片、每种能填什么、怎么写
 //   node tools/lint.mjs --json     # 给程序读的结果
-import {existsSync} from 'node:fs';
+import {existsSync, statSync} from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
@@ -81,11 +81,21 @@ export const runLint = async () => {
     else if (open > 2) warn(where, `一句里标了 ${open} 个关键词，都上色就等于都不突出。每句最多 1–2 个：「${s.text}」`);
     const w = textWidth(s.text.replace(/（[^）]*）|\([^)]*\)/g, (x) => x));
     const full = [...s.text.replace(/[[\]]/g, '')].reduce((n, ch) => n + (ch.charCodeAt(0) < 256 ? 0.55 : 1), 0);
-    if (full > 22) warn(where, `这句字幕有 ${Math.round(full)} 个字宽，一行放不下会折成两行：「${s.text.replace(/[[\]]/g, '')}」。能删的口头语删一删`);
+    // 一行能放几个字：竖屏约 16 个、横屏约 34 个（按字幕字号和左右留边算）。放不下会自动折成字数差不多的两行，不会剩一个字孤零零在第二行
+    const subCfg = CONFIG.orientation === 'portrait' ? (CONFIG.subtitle?.portrait || {size: 58}) : (CONFIG.subtitle || {size: 54});
+    const perLine = Math.floor((CONFIG.orientation === 'portrait' ? 940 : 1760) / ((subCfg.size || 56) + 1));
+    const lines = Math.ceil(full / perLine);
+    if (M.subtitles && lines >= 3) warn(where, `这句字幕有 ${Math.round(full)} 个字宽，会折成 ${lines} 行，挡画面：「${s.text.replace(/[[\]]/g, '')}」。这是用户说的话，要不要删字、删哪几个字先问用户，不要自己改；也可以在 takes.js 用 cutHead / cutTail 去掉句首句尾的口头语`);
     void w;
   });
   if (DURATION && SENTENCES.length && SENTENCES[SENTENCES.length - 1].to > DURATION + 0.05) err('sentences.js', '最后一句的结束时间超过了口播总时长。重跑 npm run timeline --force');
-  if (MEASURED.talk && DURATION && Math.abs(MEASURED.talk.duration - DURATION) > 0.3) err('sentences.js', `句子是按 ${DURATION} 秒的口播识别的，但现在 public/${CONFIG.talk} 是 ${MEASURED.talk.duration} 秒。口播换过了：重跑 npm run timeline --force`);
+  // 时长对不上时，先分清是哪个文件过期了：量的数据（measured.js）还是句子时间轴（sentences.js）
+  const talkStat = existsSync(pub(CONFIG.talk)) ? statSync(pub(CONFIG.talk)) : null;
+  const talkSig = talkStat ? `${talkStat.size}-${Math.round(talkStat.mtimeMs)}` : '';
+  let fromRaw = false;
+  try { fromRaw = ((await load('src/takes.js')).TAKES || []).length > 0; } catch {}
+  if (MEASURED.talk && talkSig && MEASURED.talk.sig !== talkSig) err('measured.js', `src/measured.js 还是上一版口播量出来的（${MEASURED.talk.duration} 秒），public/${CONFIG.talk} 后来换过或重剪过。跑 npm run measure 重新量，再跑一次检查`);
+  else if (MEASURED.talk && DURATION && Math.abs(MEASURED.talk.duration - DURATION) > 0.3) err('sentences.js', `src/sentences.js 是按 ${DURATION} 秒的口播做的，但 public/${CONFIG.talk} 现在是 ${MEASURED.talk.duration} 秒，句子时间轴过期了。${fromRaw ? '口播是从原始素材剪出来的：重跑 npm run cut（会一起重写句子时间轴，改过的字会保留）' : '重跑 npm run timeline -- --force'}`);
   if (M.subtitles && SENTENCES.length > 5 && !SENTENCES.some((s) => /\[/.test(s.text || ''))) warn('sentences.js', '还没有给任何关键词加 [方括号]。字幕里的核心概念、产品名、数字加上方括号会上色，如 这期讲[三件事]');
 
   // ---------- 分镜表：一项一项查填的东西 ----------
@@ -107,6 +117,7 @@ export const runLint = async () => {
     const menu = Object.entries(fields).map(([k, f]) => `${k}（${f.desc}）`).join('、');
     Object.keys(obj).forEach((k) => {
       if (names.includes(k) || k.startsWith('_')) return;
+      if (k === 'at') return err(where, `${label}没有 at：它在这一镜一开始就出现。想让它说到某个词才出现，把这一镜在那句话处拆成两镜（前一镜不放它）。能填的有：${menu}`);
       const guess = near(k, names);
       err(where, `${label}没有「${k}」这一项${guess ? `，是不是想写 ${guess}？` : '。'}能填的有：${menu}`);
     });
@@ -387,9 +398,11 @@ const cards = async () => {
   L.push('■ 画面状态 state');
   Object.entries(STATES).forEach(([k, v]) => L.push(`  ${k.padEnd(8)}${v}`));
   L.push('', '■ 图卡 card（state 是 pip 或 cutout 时用）');
-  Object.entries(CARD_TYPES).forEach(([k, c]) => { L.push(`  ${k} · ${c.name}：${c.use}`); Object.entries(c.fields).forEach(([n, f]) => L.push(fieldLine(n, f))); L.push(`      例：${c.example}`, ''); });
+  // 每种卡片明说「整张卡什么时候出现」：能不能写 at，免得写了被打回来
+  const whenLine = (c) => (c.fields.at ? (/出现|砸出来/.test(c.fields.at.desc) ? '      出现：写 at 就说到那个词时出现，不写就是这一镜一开始' : `      出现：这一镜一开始；at 管的是「${c.fields.at.desc}」`) : '      出现：这一镜一开始（整张卡不能写 at；想晚点出现就把这一镜拆成两镜）');
+  Object.entries(CARD_TYPES).forEach(([k, c]) => { L.push(`  ${k} · ${c.name}：${c.use}`); Object.entries(c.fields).forEach(([n, f]) => L.push(fieldLine(n, f))); L.push(whenLine(c), `      例：${c.example}`, ''); });
   L.push('■ 叠加层 overlay（state 是 full 时，叠在人像上）');
-  Object.entries(OVERLAY_TYPES).forEach(([k, c]) => { L.push(`  ${k} · ${c.name}：${c.use}`); Object.entries(c.fields).forEach(([n, f]) => L.push(fieldLine(n, f))); L.push(`      例：${c.example}`, ''); });
+  Object.entries(OVERLAY_TYPES).forEach(([k, c]) => { L.push(`  ${k} · ${c.name}：${c.use}`); Object.entries(c.fields).forEach(([n, f]) => L.push(fieldLine(n, f))); L.push(k === 'steps' ? '      出现：每一条各自写 at' : whenLine(c), `      例：${c.example}`, ''); });
   L.push('■ 什么时候出现（at）',
     '  清单的每一条、要框的每一处，默认自动对到你说的词上；对不上的平均排。',
     "  想自己指定，就写 at：{text: '比人声小', at: '人声'} = 说到「人声」时出现。同一个词说了两次，第 2 次写 '人声#2'。",

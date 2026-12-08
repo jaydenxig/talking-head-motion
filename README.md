@@ -10,8 +10,8 @@
 - **做什么**：把一条拍好的真人口播（对着镜头说话），做成带信息卡片、小头像、字幕、音效的短视频，还能剪掉说错重来的句子。横屏、竖屏都行。
 - **适合**：知识、AI、产品、工具讲解类口播，1–5 分钟左右。**不适合**：vlog、剧情、多机位、纯动画、音乐卡点、没有人脸的视频。
 - **第一步，装环境**：下载仓库（Code → Download ZIP），双击根目录的 `一键安装-Mac.command` 或 `一键安装-Windows.bat`。它会装齐 Node.js、依赖、ffmpeg、渲染用的浏览器和音效，最后自检。
-  AI 自己能跑命令的话：`cd skills/talking-head-motion/template && npm install && npm run setup`，之后 `npm run doctor` 自检。
-- **第二步，开始做**：把口播放到 `skills/talking-head-motion/template/public/talk.mp4`（没剪过的原始素材放进同目录的 `raw/`），然后对 AI 说：「先读根目录的 AGENTS.md，照着做，把我的口播做成短视频。」
+  AI 自己能跑命令的话：`cd skills/talking-head-motion/template && npm run setup`（会先 npm install，连不上官方源自动换国内镜像），最后自检。
+- **第二步，开始做**：对 AI 说：「先读根目录的 AGENTS.md，照着做，把我的口播做成短视频。」视频不用自己挪，也不用传进对话框：它会跑 `npm run find` 把电脑里最近的视频列出来让你挑（说个大概的名字也行），再自己复制过去。
 - **中间会问用户**：做哪些部分、横屏还是竖屏（会按原片方向给建议）、选哪种风格、删掉哪几句、分镜行不行。不想答选择题就跑 `npm run quick`（极速模式：用默认风格，横竖屏按原片方向自动定，竖屏用小头像 + 满屏图卡）。
 - **谁能驱动**：能读文件、能跑命令的 AI 都行，比如 Claude Code、Codex、Cursor、DeepSeek Harness。用 `deepseek-flash` 考过挑句子和写分镜，都通过了（[验收记录](eval/验收记录.md)）。
 - **限制，先说清楚**：
@@ -119,17 +119,18 @@ GitHub 上点「Code → Download ZIP」下载解压（或 `git clone`），然�
 
 ## 单独跑模板
 
-需要 Node.js 18+ 和 ffmpeg（没有的话用上面的「一键安装」，或者 `npm install` 之后跑 `npm run setup`）。
+需要 Node.js 18+ 和 ffmpeg（没有的话用上面的「一键安装」，或者直接 `npm run setup`）。
 
 ```bash
 cd skills/talking-head-motion/template
-npm install
-npm run setup        # 装 ffmpeg（没有的话）、渲染用的浏览器、音效；最后自检
+npm run setup        # 装依赖（npm install）、ffmpeg（没有的话）、渲染用的浏览器、音效；最后自检
 npm run doctor       # 随时自检：缺什么、怎么补
 # 把你的口播放到 public/talk.mp4；还没拍的话，先生成一段卡通人物占位视频试效果：
 python3 tools/make-placeholder.py public/talk.mp4   # 加 --portrait 生成竖着拍的版本
 npm run next         # 不知道该干什么就跑它：它看做到哪了，只告诉你现在该做的那一步
 # 口播还没剪：原始素材放进 raw/，然后
+npm run find         # 在下载、桌面、影片、文稿里找最近的视频，编号列出来（-- 关键词 缩小范围）
+npm run use -- 3     # 把第 3 条复制进 raw/（已经剪好的加 --cut，放成 public/talk.mp4）
 npm run raw          # 逐句识别，写进 src/takes.js，先标出疑似重讲
 npm run cut          # 按清单里留下的句子剪出 public/talk.mp4（气口、加速在 config.js 的 cut 里）
 npm run measure      # 量口播：尺寸、时长、脸在哪（头像和裁切按它算）
@@ -139,8 +140,9 @@ node tools/make-samples.mjs --styles tech-1 --portrait --layouts split,float,pip
 npm run cards        # 卡片菜单：有哪些卡、每种能填什么
 # 在 src/config.js 里选定风格，改 src/sentences.js 的错字，写 src/shots.js
 npm run check        # 检查：哪里填错了、怎么改
-npm run stills       # 每一镜出一张静帧看看
-npm run render       # 渲染成片到 out/talk.mp4
+npm run stills       # 每一镜出一张静帧看看（-- --shots 2,12 只重出这几镜）
+npm run render       # 渲染成片到 out/talk.mp4，出完在访达里选中；上一版挪进 out/历史/
+npm run render -- --shots 12   # 只出第 12 镜几秒钟的小预览
 npm run srt          # 导出字幕 .srt
 ```
 
@@ -170,8 +172,14 @@ v0.5：让不那么强的模型也能做对。思路是把容易出错的事从�
 
 ## 许可
 
-本仓库代码和文档使用 [MIT](LICENSE) 许可。用到的第三方工具和素材见 [THIRD_PARTY.md](THIRD_PARTY.md)，特别注意 Remotion 对公司用户有单独的授权要求。
+**不可商用，个人创作者可以免费用。** 从 v0.9 起使用 [PolyForm Noncommercial 1.0.0](LICENSE)，外加一条「个人创作者」额外许可（条款以 [LICENSE](LICENSE) 为准）：
+
+- **可以**：个人用它剪自己的视频，发到有收益的账号（流量分成、接广告、卖自己的课或产品）也可以；个人学习、研究、改着玩；学校、公益组织用。
+- **不可以**：把它或改过的版本拿去卖；做成付费的产品、服务、插件；帮别人代剪视频收钱；公司或团队拿去用。想商用请联系作者另谈。
+- v0.8.1 及更早的版本是按 MIT 发布的，那些旧版本仍按 MIT。
+
+用到的第三方工具和素材按各自的许可，见 [THIRD_PARTY.md](THIRD_PARTY.md)，特别注意 Remotion 对公司用户有单独的授权要求。
 
 ---
 
-**English summary.** An AI skill (for Claude Code and similar agents) that turns a landscape or portrait (9:16, with three layouts and platform safe zones) talking-head recording into a short video with motion-graphic cards, a small circular picture-in-picture, burned-in subtitles and real-recorded sound effects synced to animation events — plus rules for 4:3 / 3:4 covers and publishing copy for Chinese platforms. It first asks which modules you want, classifies the content (tech / life / family / knowledge / business / travel) and renders 3 style samples per category (stills + a 4-second clip with sound) so you can pick or mix palette, font, card, avatar shape, motion and sound pack before the full render. Includes a Remotion template with 18 styles, a pacing checker, SRT export, matting and targeted-mosaic helpers. Docs are in Chinese. Setup: double-click `一键安装-Mac.command` / `一键安装-Windows.bat` (installs Node.js if missing, dependencies, ffmpeg, the headless browser and sound effects, with mirrors for mainland China), or run `npm install && npm run setup` in the template folder. Face/text detection is macOS-only. A short guide for AI agents is in `llms.txt`. MIT licensed; see THIRD_PARTY.md for Remotion, HyperFrames, Pixabay and RobustVideoMatting terms.
+**English summary.** An AI skill (for Claude Code and similar agents) that turns a landscape or portrait (9:16, with three layouts and platform safe zones) talking-head recording into a short video with motion-graphic cards, a small circular picture-in-picture, burned-in subtitles and real-recorded sound effects synced to animation events — plus rules for 4:3 / 3:4 covers and publishing copy for Chinese platforms. It first asks which modules you want, classifies the content (tech / life / family / knowledge / business / travel) and renders 3 style samples per category (stills + a 4-second clip with sound) so you can pick or mix palette, font, card, avatar shape, motion and sound pack before the full render. Includes a Remotion template with 18 styles, a pacing checker, SRT export, matting and targeted-mosaic helpers. Docs are in Chinese. Setup: double-click `一键安装-Mac.command` / `一键安装-Windows.bat` (installs Node.js if missing, dependencies, ffmpeg, the headless browser and sound effects, with mirrors for mainland China), or run `npm install && npm run setup` in the template folder. Face/text detection is macOS-only. A short guide for AI agents is in `llms.txt`. License: PolyForm Noncommercial 1.0.0 plus an extra permission for individual creators to make and monetize videos of their own content; no selling, paid services, client work or company use (v0.8.1 and earlier remain MIT). See THIRD_PARTY.md for Remotion, HyperFrames, Pixabay and RobustVideoMatting terms.

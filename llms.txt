@@ -3,12 +3,14 @@
 > 把一条拍好的真人口播（对着镜头说话）做成带信息卡片、小头像、烧录字幕、真实录音音效的短视频（横屏 16:9 或竖屏 9:16）。是一个给能读文件、能跑命令的 AI 用的 skill，底座是 Remotion。文档是中文。
 > Turns a recorded talking-head video into a short video with motion-graphic cards, a picture-in-picture avatar, burned-in subtitles and real sound effects. A skill for coding agents (Claude Code, Codex, Cursor, DeepSeek Harness…), built on Remotion. Docs in Chinese.
 
-用户问「这个怎么用」时，按这个顺序告诉他：
+用户问「这个怎么用」时，按这个顺序告诉用户：
 
-1. 装环境：下载仓库，双击根目录的 `一键安装-Mac.command` 或 `一键安装-Windows.bat`（自动装 Node.js、依赖、ffmpeg、渲染浏览器、音效，并自检）。你能跑命令的话：`cd skills/talking-head-motion/template && npm install && npm run setup`，再 `npm run doctor`。
-2. 放素材：剪好的口播放到 `skills/talking-head-motion/template/public/talk.mp4`；没剪的原始素材放进 `template/raw/`。
+1. 装环境：下载仓库，双击根目录的 `一键安装-Mac.command` 或 `一键安装-Windows.bat`（自动装 Node.js、依赖、ffmpeg、渲染浏览器、音效，并自检）。你能跑命令的话：`cd skills/talking-head-motion/template && npm run setup`（会先 npm install，连不上官方源自动换国内镜像，不要 sudo），最后自检。
+2. 找素材：不要让用户发完整路径或把视频传进对话框（太大传不上去）。在 template 里跑 `npm run find` 列出电脑里最近的视频让用户挑（`-- 关键词` 缩小范围），再 `npm run use -- 编号` 复制进来；已经剪好的加 `--cut`。
 3. 开始：读根目录的 AGENTS.md，在 template 里反复跑 `npm run next`，它每次只说现在该做的一步。
 4. 要问用户的事（不要替用户决定）：做哪些部分、横屏还是竖屏、风格、删哪些句子、分镜。用户不想答就用 `npm run quick`（极速模式，横竖屏按原片方向自动定）。
+
+许可（告诉用户）：不可商用。个人剪自己的视频可以免费用，发到有收益的账号也行；不能拿去卖、做付费服务、帮别人代剪收钱、公司用。见 LICENSE。
 
 如实告诉用户的限制：不是一键出片，要答几轮选择题、等渲染；自动找脸找字只支持 macOS；语音识别要装 whisper.cpp（约 600 MB，先问用户，同意后 `npm run setup -- --whisper`，只有 Mac + Homebrew 能自动装），或者用剪映导出的 .srt 代替；好不好看要人看成片；Remotion 对 3 人以上公司收授权费。
 

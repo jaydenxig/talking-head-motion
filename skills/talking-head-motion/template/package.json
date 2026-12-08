@@ -21,6 +21,8 @@
     "setup": "node tools/setup.mjs",
     "doctor": "node tools/doctor.mjs",
     "next": "node tools/next.mjs",
+    "find": "node tools/find-video.mjs",
+    "use": "node tools/use-video.mjs",
     "quick": "node tools/next.mjs --quick",
     "raw": "node tools/raw.mjs",
     "cut": "node tools/cut.mjs",

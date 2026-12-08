@@ -1,5 +1,5 @@
 // 一键安装的后半段（npm install 之后）：把做口播动效要用的东西装齐，最后自检一遍。
-//   npm run setup
+//   npm run setup        # 没装依赖的话会先 npm install（连不上官方源自动换国内镜像）
 // 双击仓库根目录的「一键安装-Mac.command」/「一键安装-Windows.bat」会先装好 Node.js 和依赖，再跑它。
 // 每一样都是「已经有就跳过」，重复跑没关系。装的东西都放在 template/.runtime/ 和 node_modules/ 里，不碰系统。
 //
@@ -10,7 +10,7 @@
 // 环境变量（一般用不到）：
 //   THM_REGISTRY    npm 源（双击安装时自动选：官方源连不上就用 npmmirror）
 //   THM_FORCE=1     电脑上有 ffmpeg 也再装一份到 .runtime/（测试用）
-import {applyRuntimePath, npm, root, runtime} from './env.mjs';
+import {applyRuntimePath, npmSafe, root, runtime} from './env.mjs';
 import {spawnSync} from 'node:child_process';
 import {chmodSync, createWriteStream, existsSync, mkdirSync, renameSync, rmSync, writeFileSync} from 'node:fs';
 import os from 'node:os';
@@ -84,12 +84,20 @@ const ask = async (q) => {
 };
 
 console.log('== talking-head-motion：把做口播动效要用的东西装齐 ==');
-if (!existsSync(path.join(root, 'node_modules/remotion'))) {
-  console.log('\n模板依赖还没装。先在 template 文件夹里跑 npm install（双击「一键安装」会自动做），再跑一次 npm run setup。');
-  process.exit(1);
-}
-const registry = await pickRegistry();
+let registry = await pickRegistry();
 console.log(`npm 源：${registry}`);
+// 0. 模板依赖（npm install）：AI 助手直接跑 npm run setup 就行，不用先自己 npm install
+if (!existsSync(path.join(root, 'node_modules/remotion'))) {
+  step(0, '模板依赖（npm install）');
+  console.log('  第一次要装几分钟，中间没有输出是正常的…');
+  const r = npmSafe(['install', '--no-audit', '--no-fund'], {cwd: root, registry, label: 'npm install'});
+  if (!r.ok || !existsSync(path.join(root, 'node_modules/remotion'))) {
+    console.log('\n依赖没装上，后面的步骤做不了。按上面 npm 的原话处理，或者让用户双击仓库根目录的「一键安装」。');
+    process.exit(1);
+  }
+  registry = r.registry || registry;
+  console.log('  ✓ 装好了');
+}
 const problems = [];
 
 // 1. ffmpeg
@@ -101,9 +109,9 @@ if (has('ffmpeg') && has('ffprobe') && !process.env.THM_FORCE) {
   const dir = path.join(runtime, 'ffmpeg');
   mkdirSync(dir, {recursive: true});
   if (!existsSync(path.join(dir, 'package.json'))) writeFileSync(path.join(dir, 'package.json'), '{"name":"thm-runtime-ffmpeg","private":true}\n');
-  const r = npm(['install', '--no-audit', '--no-fund', '--registry', registry, '@ffmpeg-installer/ffmpeg@1.1.0', '@ffprobe-installer/ffprobe@2.1.2'], {cwd: dir, stdio: 'inherit'});
+  const r = npmSafe(['install', '--no-audit', '--no-fund', '@ffmpeg-installer/ffmpeg@1.1.0', '@ffprobe-installer/ffprobe@2.1.2'], {cwd: dir, registry, label: '装 ffmpeg'});
   applyRuntimePath();
-  if (r.status === 0 && has('ffmpeg') && has('ffprobe')) console.log('  ✓ 装好了');
+  if (r.ok && has('ffmpeg') && has('ffprobe')) console.log('  ✓ 装好了');
   else { console.log('  ✗ 没装上。可以自己装：macOS 用 brew install ffmpeg，Windows 用 winget install ffmpeg'); problems.push('ffmpeg'); }
 }
 

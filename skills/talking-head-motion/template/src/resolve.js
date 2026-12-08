@@ -437,6 +437,11 @@ export const resolveProject = ({config, shots = [], sentences = [], words = {}, 
       }
       shot.overlay = o;
     }
+    // 章节卡、便签、小标签：也可以用 at 指定说到哪个词时出现
+    if (s.overlay && ['chapter', 'note', 'tag'].includes(s.overlay.type) && s.overlay.at !== undefined) {
+      B.ov = at(s.overlay.at, '小卡片出现') ?? 4;
+      last = Math.max(last, B.ov + 14);
+    }
     if (s.overlay && s.overlay.type === 'behind') {
       B.behind = s.overlay.at !== undefined ? (at(s.overlay.at, '背后大字') ?? 4) : 4;
       last = Math.max(last, B.behind + 14);

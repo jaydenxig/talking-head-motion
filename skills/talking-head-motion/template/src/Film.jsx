@@ -1179,7 +1179,9 @@ const BehindText = ({s, hasMatte}) => {
     <div style={{position: 'absolute', left: 0, right: 0, top, textAlign: 'center', pointerEvents: 'none', opacity: q * out, transform: `scale(${1.22 - 0.22 * q})`}}>
       {o.sub && <div style={{fontFamily: L.font.sub, fontWeight: 900, fontSize: L.portrait ? 38 : 42, letterSpacing: 6, color: p.keyword, marginBottom: 8, textShadow: '0 4px 18px rgba(0,0,0,.6)'}}>{o.sub}</div>}
       <div style={{fontFamily: L.font.title, fontWeight: 900, fontSize: size, lineHeight: 1.05, letterSpacing: 4,
-        color: '#FFFFFF', textShadow: `0 12px 44px rgba(0,0,0,.55), 0 0 32px ${p.accent}55`}}>{o.text}</div>
+        // 深色描边：人身后是白墙、浅色背景时白字也看得清
+        color: '#FFFFFF', WebkitTextStroke: `${Math.max(4, Math.round(size * 0.045))}px rgba(10,14,26,.88)`, paintOrder: 'stroke fill',
+        textShadow: `0 12px 44px rgba(0,0,0,.55), 0 0 32px ${p.accent}55`}}>{o.text}</div>
     </div>
   );
 };
@@ -1191,7 +1193,7 @@ const Overlay = ({s, corner, hasMatte}) => {
   return <OverlayCard s={s} corner={corner} />;
 };
 const OverlayCard = ({s, corner}) => {
-  const {p: pr, out, L} = useEnter(s, 4);
+  const {p: pr, out, L} = useEnter(s, beatsOf(s).ov ?? 4);
   const {p} = L;
   const o = s.overlay;
   // 位置按脸来定：头顶上方或胸口，不压脸（layout.js 的 overlayPlace）
@@ -1295,7 +1297,7 @@ const Subtitle = ({subs, size, bottom}) => {
         });
       })();
     return (
-      <div style={{position: 'absolute', bottom, left: L.portrait ? 60 : 80, right: L.portrait ? 60 : 80, textAlign: 'center', lineHeight: 1.45}}>
+      <div style={{position: 'absolute', bottom, left: L.portrait ? 60 : 80, right: L.portrait ? 60 : 80, textAlign: 'center', lineHeight: 1.45, textWrap: 'balance'}}>
         <span style={{fontSize: size, fontFamily: L.font.sub, fontWeight: L.font.subWeight, letterSpacing: 1}}>
           {tokens.map((tk, i) => {
             const active = t >= tk.a && t < tk.b;
@@ -1319,7 +1321,7 @@ const Subtitle = ({subs, size, bottom}) => {
   const look = SUB_LOOKS[L.subtitle] || SUB_LOOKS.stroke;
   const band = L.subtitle === 'band' ? {background: 'linear-gradient(90deg, rgba(8,10,16,0), rgba(8,10,16,.86) 24%, rgba(8,10,16,.86) 76%, rgba(8,10,16,0))', padding: '10px 0'} : null;
   return (
-    <div style={{position: 'absolute', bottom, left: L.portrait && !band ? 70 : 0, right: L.portrait && !band ? 70 : 0, textAlign: 'center', lineHeight: 1.45, ...band}}>
+    <div style={{position: 'absolute', bottom, left: L.portrait && !band ? 70 : 0, right: L.portrait && !band ? 70 : 0, textAlign: 'center', lineHeight: 1.45, textWrap: 'balance', ...band}}>
       <span style={{fontSize: size, fontFamily: L.font.sub, fontWeight: L.font.subWeight, letterSpacing: 1, boxDecorationBreak: 'clone', WebkitBoxDecorationBreak: 'clone', ...look}}>
         {parts.map((x, i) => x.startsWith('[') ? <span key={i} style={{color: kw}}>{x.slice(1, -1)}</span> : x)}
       </span>

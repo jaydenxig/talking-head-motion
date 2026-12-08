@@ -33,6 +33,7 @@ if (process.argv.includes('--quick')) {
 for (const [flag, val] of [['ok', true], ['undo', false]]) {
   const step = argOf(flag);
   if (!step) continue;
+  if (step === 'placeholder') { if (val) state.placeholderOk = true; else delete state.placeholderOk; save(); console.log(val ? '记下了：先用占位视频试效果。换成真的口播后会重新从量一量开始。\n' : '已撤销。\n'); continue; }
   if (!CONFIRM[step]) { console.error(`没有「${step}」这一步。可以写：${Object.keys(CONFIRM).join(' / ')}`); process.exit(1); }
   if (val) state.ok[step] = new Date().toISOString(); else delete state.ok[step];
   save();
@@ -56,6 +57,8 @@ const {CONFIG} = await load('src/config.js');
 const {MEASURED} = await load('src/measured.js');
 const talk = path.join(root, 'public', CONFIG.talk);
 const sig = existsSync(talk) ? `${statSync(talk).size}-${Math.round(statSync(talk).mtimeMs)}` : '';
+// 口播还是 make-placeholder.py 生成的占位视频吗（它会留一个 .placeholder.json 记号，记着当时的文件大小）
+const isPlaceholder = () => { try { return existsSync(talk) && JSON.parse(readFileSync(`${talk}.placeholder.json`, 'utf8')).size === statSync(talk).size; } catch { return false; } };
 const demoSentences = read('src/sentences.js').includes('这份是演示内容');
 const demoShots = read('src/shots.js').includes('这份是演示内容');
 const sen = await load('src/sentences.js');
@@ -91,7 +94,7 @@ const fromRaw = rawVideos.length > 0 || takes.TAKES.length > 0;
 const takesFresh = takes.CLIPS.length > 0 && takes.CLIPS.every((c) => { const f = path.join(rawDir, c.file); return existsSync(f) && `${statSync(f).size}-${Math.round(statSync(f).mtimeMs)}` === c.sig; });
 const nKeep = takes.TAKES.filter((t) => t.keep).length, nDrop = takes.TAKES.length - nKeep;
 const rawSteps = !fromRaw ? [] : [
-  {name: '识别原始素材', done: () => takesFresh, todo: () => !findWhisper() ? noWhisperTodo(`请用户自己把口播剪好（剪映就行），连同剪映导出的 .srt 一起给你；把 raw/ 里的原始素材挪走，剪好的口播放到 public/${CONFIG.talk}，再跑 npm run next`) : [
+  {name: '识别原始素材', done: () => takesFresh, todo: () => !findWhisper() ? noWhisperTodo(`请用户自己把口播剪好（剪映就行），连同剪映导出的 .srt 一起给你；用 npm run find 找到剪好的那条，npm run use -- 编号 --cut，再跑 npm run next`) : [
     takes.TAKES.length ? 'raw/ 下的素材换过了，要重新识别。跑：npm run raw -- --force' : '跑：npm run raw（有专有名词就带上：npm run raw -- --vocab "Muse,Claude"）',
     '它把 raw/ 下没剪过的口播逐句识别出来、编上号（R001、R002…），写进 src/takes.js，并先标出疑似「说错重来」的句子。',
     '另外录的声音也放在 raw/ 的话，它会按波形自动对齐，剪的时候替换手机的声音。',
@@ -117,13 +120,24 @@ const rawSteps = !fromRaw ? [] : [
 const steps = [
   {name: '环境', done: () => has('ffmpeg') && has('ffprobe') && existsSync(path.join(root, 'node_modules/remotion')), todo: () => [
     '还没装齐。最省事：让用户双击仓库根目录的「一键安装-Mac.command」或「一键安装-Windows.bat」。',
-    !existsSync(path.join(root, 'node_modules/remotion')) ? '你自己装的话：先跑 npm install，再跑 npm run setup（装 ffmpeg、渲染用的浏览器、音效），最后 npm run doctor 看还缺什么。' : '你自己装的话：跑 npm run setup（装 ffmpeg、渲染用的浏览器、音效），再 npm run doctor 看还缺什么。',
+    '你自己装的话：跑 npm run setup。它会先 npm install（连不上官方源自动换国内镜像；~/.npm 没权限就把缓存放到项目里，不要 sudo），再装 ffmpeg、渲染用的浏览器、音效，最后自检。',
+    '装不上时把它打出来的 npm 原话告诉用户，不要自己猜原因。',
   ]},
   ...rawSteps,
-  {name: '口播素材', done: () => existsSync(talk), todo: () => [
-    '两种放法选一种：',
-    '  A. 素材还没剪：把原始口播（和另外录的声音，如果有）放进 raw/，再跑 npm run next，它会带你识别、挑句子、剪。',
-    `  B. 口播已经剪好了：直接放到 public/${CONFIG.talk}（文件名要和 config.js 的 talk 一致）。`,
+  {name: '口播素材', done: () => existsSync(talk) && (!isPlaceholder() || !!state.placeholderOk), todo: () => [
+    ...(isPlaceholder() ? [
+      `public/${CONFIG.talk} 现在是 make-placeholder.py 生成的占位视频（卡通人、没有声音），只能用来试效果。`,
+      '要做真的片子：照下面换成真的口播（npm run use 会把占位的挪到一边，不删）。',
+      '用户就是想先拿占位视频试一遍效果：跑 npm run next -- --ok placeholder，再往下走。',
+      '',
+    ] : []),
+    '问用户要剪哪条。不要让用户发完整路径，也不用让用户把视频传进对话框（几百 MB 传不上去）：',
+    '  1. 跑 npm run find，它在下载、桌面、影片、文稿里找最近的视频，编上号列出来（横竖、时长、大小、什么时候的）。',
+    '     用户说了大概的名字或文件夹（「桌面上第二十二期那个」），就 npm run find -- 第二十二期；在外接硬盘上就 npm run find -- --in 那个文件夹',
+    '  2. 让用户挑一条，再问这条剪过没有：',
+    '     · 没剪过、是原始素材（有说错重来的）：npm run use -- 编号（分几段就按顺序写几个编号；清单里提示同一文件夹有录音、用户说是另外录的声音，就加 --with-audio）',
+    '     · 已经剪好了：npm run use -- 编号 --cut（苹果手机拍的 HEVC 会自动转成能渲染的格式）',
+    '  用户给了截图或者路径，也一样：从截图里认出文件名，npm run find -- 文件名；有路径就 npm run use -- 路径',
     '还没有素材、只想先试效果：python3 tools/make-placeholder.py public/talk.mp4（竖屏加 --portrait）',
   ]},
   {name: '量一量口播', done: () => MEASURED.talk && MEASURED.talk.sig === sig, todo: () => [
